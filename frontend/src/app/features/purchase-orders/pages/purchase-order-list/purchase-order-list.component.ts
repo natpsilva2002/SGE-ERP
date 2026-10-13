@@ -36,6 +36,7 @@ export class PurchaseOrderListComponent implements OnInit {
   readonly statusOptions = purchaseOrderStatusOptions;
 
   readonly loading = signal(false);
+  readonly exporting = signal(false);
   readonly error = signal('');
   readonly purchaseOrders = signal<PurchaseOrder[]>([]);
   readonly receivingTab = signal<ReceivingTab>('all');
@@ -119,6 +120,22 @@ export class PurchaseOrderListComponent implements OnInit {
     this.receivingTab.set(tab);
   }
 
+  exportExcel(): void {
+    if (this.exporting()) return;
+
+    this.exporting.set(true);
+    this.service.export({
+      search: this.searchControl.value,
+      status: this.statusControl.value,
+      startDate: this.startDateControl.value,
+      endDate: this.endDateControl.value,
+      receivingTab: this.receivingTab()
+    }).pipe(finalize(() => this.exporting.set(false))).subscribe({
+      next: (file) => this.downloadFile(file, 'ordens-de-compra.xlsx'),
+      error: (error) => this.error.set(getApiErrorMessage(error))
+    });
+  }
+
   money(value: number): string {
     return formatCurrency(value);
   }
@@ -167,5 +184,14 @@ export class PurchaseOrderListComponent implements OnInit {
     return order.paymentStatus === PurchaseOrderPaymentStatus.Unpaid &&
       !order.isPaymentApproved &&
       !order.paymentApprovedAt;
+  }
+
+  private downloadFile(file: Blob, fileName: string): void {
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }

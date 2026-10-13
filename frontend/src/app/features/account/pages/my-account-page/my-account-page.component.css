@@ -1,0 +1,113 @@
+.page-header p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.7fr) minmax(320px, 1.3fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.account-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 22px;
+}
+
+.account-summary {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.account-avatar {
+  align-items: center;
+  background: #d9e8ff;
+  border-radius: 50%;
+  color: var(--primary-strong);
+  display: inline-flex;
+  flex: 0 0 46px;
+  font-weight: 800;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+}
+
+h2, p { margin: 0; }
+
+.account-summary h2,
+.card-heading h2 {
+  font-size: 1.15rem;
+}
+
+.account-summary p,
+.card-heading p {
+  color: var(--muted);
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.role-badge {
+  background: var(--sidebar-active);
+  border-radius: 999px;
+  color: var(--primary-strong);
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-top: 12px;
+  padding: 4px 9px;
+}
+
+form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+  max-width: 560px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.password-field {
+  display: flex;
+  min-width: 0;
+}
+
+input {
+  min-height: 42px;
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 8px 0 0 8px;
+  color: var(--text);
+  padding: 0 11px;
+}
+
+.show-button {
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-weight: 700;
+  padding: 0 12px;
+}
+
+.hint { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+.field-error { color: var(--danger); font-size: 0.78rem; font-weight: 600; }
+.form-actions { display: flex; justify-content: flex-start; margin-top: 2px; }
+.form-actions button { min-height: 42px; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 800; padding: 0 16px; }
+.form-actions button:disabled { opacity: .65; }
+
+@media (max-width: 760px) {
+  .account-grid { grid-template-columns: 1fr; }
+}

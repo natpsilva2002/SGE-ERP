@@ -29,7 +29,7 @@ public class UnitOfMeasureController : ControllerBase
         return unit == null ? NotFound() : Ok(unit);
     }
 
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpPost]
     public async Task<ActionResult<UnitOfMeasureDto>> Create(CreateUnitOfMeasureDto dto)
     {
@@ -44,7 +44,7 @@ public class UnitOfMeasureController : ControllerBase
         }
     }
 
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<UnitOfMeasureDto>> Update(Guid id, UpdateUnitOfMeasureDto dto)
     {
@@ -59,7 +59,7 @@ public class UnitOfMeasureController : ControllerBase
         }
     }
 
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
         => await _service.DeleteAsync(id) ? NoContent() : NotFound();

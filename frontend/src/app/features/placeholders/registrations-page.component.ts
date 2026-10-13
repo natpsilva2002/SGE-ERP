@@ -3,8 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AppRoles } from '../../core/auth/app-roles';
+import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../shared/feedback/toast.service';
 import { getApiErrorMessage } from '../purchase-requests/services/api-error';
 import { AdministrationService } from '../administration/services/administration.service';
@@ -560,6 +562,7 @@ export class RegistrationsPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly authService = inject(AuthService);
   private readonly administrationService = inject(AdministrationService);
   private readonly unitService = inject(UnitOfMeasureService);
   private readonly apiUrl = environment.apiUrl;
@@ -591,6 +594,10 @@ export class RegistrationsPageComponent implements OnInit {
   readonly editingUnitId = signal<string | null>(null);
 
   readonly activeUnits = computed(() => this.units().filter((unit) => unit.isActive));
+
+  isAdmin(): boolean {
+    return this.authService.hasRole([AppRoles.Admin]);
+  }
 
   readonly filteredMaterials = computed(() => {
     const term = this.materialSearch().trim().toLowerCase();
@@ -700,8 +707,8 @@ export class RegistrationsPageComponent implements OnInit {
       materials: this.http.get<CatalogItem[]>(`${this.apiUrl}/Item`),
       suppliers: this.http.get<Supplier[]>(`${this.apiUrl}/Supplier`),
       works: this.http.get<Work[]>(`${this.apiUrl}/Work`),
-      users: this.administrationService.getUsers(),
-      roles: this.administrationService.getRoles(),
+      users: this.isAdmin() ? this.administrationService.getUsers() : of([] as AdminUser[]),
+      roles: this.isAdmin() ? this.administrationService.getRoles() : of([] as AdminRole[]),
       units: this.unitService.getAll()
     }).pipe(finalize(() => this.loading.set(false)))
       .subscribe({

@@ -139,6 +139,11 @@ export class AdministrationPageComponent implements OnInit {
       return;
     }
 
+    if (!editingId && value.password.length < 8) {
+      this.toast.error('A senha inicial deve conter pelo menos 8 caracteres.');
+      return;
+    }
+
     this.saving.set(true);
 
     const request = editingId

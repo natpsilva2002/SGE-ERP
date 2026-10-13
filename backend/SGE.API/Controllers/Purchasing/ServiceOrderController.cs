@@ -7,6 +7,7 @@ using SGE.Application.Interfaces.Services.Purchasing;
 using SGE.Application.Security;
 using SGE.Domain.Enums;
 using SGE.API.Services.FileStorage;
+using SGE.API.Services;
 
 namespace SGE.API.Controllers.Purchasing;
 
@@ -41,6 +42,7 @@ public class ServiceOrderController : ControllerBase
     private readonly IServiceOrderAmendmentService _amendmentService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IFileStorage _fileStorage;
+    private readonly ExcelExportService _excelExportService;
 
     public ServiceOrderController(
         IServiceOrderService service,
@@ -48,7 +50,8 @@ public class ServiceOrderController : ControllerBase
         IServiceOrderPdfService pdfService,
         IServiceOrderAmendmentService amendmentService,
         ICurrentUserService currentUserService,
-        IFileStorage fileStorage)
+        IFileStorage fileStorage,
+        ExcelExportService excelExportService)
     {
         _service = service;
         _measurementService = measurementService;
@@ -56,6 +59,7 @@ public class ServiceOrderController : ControllerBase
         _amendmentService = amendmentService;
         _currentUserService = currentUserService;
         _fileStorage = fileStorage;
+        _excelExportService = excelExportService;
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]
@@ -65,6 +69,26 @@ public class ServiceOrderController : ControllerBase
         var serviceOrders = await _service.GetAllAsync();
 
         return Ok(serviceOrders);
+    }
+
+    [Authorize(Roles = AppRoles.FinanceOrAdmin)]
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] string? search = null,
+        [FromQuery] int? status = null)
+    {
+        var orders = (await _service.GetAllAsync()).Where(order =>
+            (!status.HasValue || (Enum.IsDefined(typeof(ServiceOrderExecutionStatus), status.Value) &&
+                order.ExecutionStatus == (ServiceOrderExecutionStatus)status.Value)) &&
+            (string.IsNullOrWhiteSpace(search) ||
+                order.Number.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                order.ServiceDescription.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                order.SupplierName.Contains(search, StringComparison.OrdinalIgnoreCase)));
+
+        var file = _excelExportService.CreateServiceOrdersWorkbook(orders);
+        return File(file,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "ordens-de-servico.xlsx");
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]

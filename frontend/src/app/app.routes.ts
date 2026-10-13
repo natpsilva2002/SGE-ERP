@@ -115,7 +115,7 @@ export const routes: Routes = [
       },
       {
         path: 'cadastros',
-        data: { roles: [AppRoles.Admin] },
+        data: { roles: [AppRoles.Buyer, AppRoles.Admin] },
         loadComponent: () => import('./features/placeholders/registrations-page.component')
           .then((m) => m.RegistrationsPageComponent)
       },
@@ -124,6 +124,12 @@ export const routes: Routes = [
         data: { roles: [AppRoles.Admin] },
         loadComponent: () => import('./features/administration/pages/administration-page/administration-page.component')
           .then((m) => m.AdministrationPageComponent)
+      },
+      {
+        path: 'minha-conta',
+        data: { roles: [AppRoles.Admin, AppRoles.Warehouse, AppRoles.Buyer, AppRoles.Finance] },
+        loadComponent: () => import('./features/account/pages/my-account-page/my-account-page.component')
+          .then((m) => m.MyAccountPageComponent)
       }
     ]
   },

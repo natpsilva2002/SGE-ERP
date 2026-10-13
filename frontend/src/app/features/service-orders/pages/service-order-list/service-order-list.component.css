@@ -13,6 +13,24 @@
   padding: 0 0 4px;
 }
 
+.page-header-actions {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.export-action {
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.export-action:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .eyebrow {
   color: var(--muted);
   font-size: 12px;

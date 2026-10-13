@@ -1,0 +1,60 @@
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Minha conta</span>
+    <h1>Segurança da conta</h1>
+  </div>
+</section>
+
+<section class="account-grid">
+  <article class="account-card account-summary" *ngIf="user as currentUser">
+    <span class="account-avatar">{{ currentUser.name.slice(0, 2).toUpperCase() }}</span>
+    <div>
+      <h2>{{ currentUser.name }}</h2>
+      <p>{{ currentUser.email }}</p>
+      <span class="role-badge">{{ currentUser.role }}</span>
+    </div>
+  </article>
+
+  <article class="account-card">
+    <div class="card-heading">
+      <div>
+        <h2>Alterar senha</h2>
+        <p>A senha atual nunca é exibida. Informe-a apenas para validação.</p>
+      </div>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="changePassword()" novalidate>
+      <label>
+        <span>Senha atual</span>
+        <div class="password-field">
+          <input [type]="showCurrent() ? 'text' : 'password'" formControlName="currentPassword" autocomplete="current-password">
+          <button type="button" class="show-button" (click)="showCurrent.set(!showCurrent())">{{ showCurrent() ? 'Ocultar' : 'Mostrar' }}</button>
+        </div>
+        <small class="field-error" *ngIf="form.controls.currentPassword.touched && form.controls.currentPassword.hasError('required')">Informe a senha atual.</small>
+      </label>
+
+      <label>
+        <span>Nova senha</span>
+        <div class="password-field">
+          <input [type]="showNew() ? 'text' : 'password'" formControlName="newPassword" autocomplete="new-password">
+          <button type="button" class="show-button" (click)="showNew.set(!showNew())">{{ showNew() ? 'Ocultar' : 'Mostrar' }}</button>
+        </div>
+        <small class="hint">Mínimo de 8 caracteres.</small>
+        <small class="field-error" *ngIf="form.controls.newPassword.touched && form.controls.newPassword.hasError('minlength')">A nova senha deve conter pelo menos 8 caracteres.</small>
+      </label>
+
+      <label>
+        <span>Confirmar nova senha</span>
+        <div class="password-field">
+          <input [type]="showConfirmation() ? 'text' : 'password'" formControlName="confirmation" autocomplete="new-password">
+          <button type="button" class="show-button" (click)="showConfirmation.set(!showConfirmation())">{{ showConfirmation() ? 'Ocultar' : 'Mostrar' }}</button>
+        </div>
+        <small class="field-error" *ngIf="form.hasError('passwordMismatch') && form.controls.confirmation.touched">As senhas novas não coincidem.</small>
+      </label>
+
+      <div class="form-actions">
+        <button type="submit" [disabled]="saving()">{{ saving() ? 'Salvando...' : 'Alterar senha' }}</button>
+      </div>
+    </form>
+  </article>
+</section>

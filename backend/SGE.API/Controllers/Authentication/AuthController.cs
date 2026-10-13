@@ -67,4 +67,24 @@ public class AuthController : ControllerBase
             Role = AppRoles.Normalize(user.Role.Name)
         });
     }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordDto dto)
+    {
+        try
+        {
+            await _authService.ChangePasswordAsync(_currentUserService.UserId, dto);
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

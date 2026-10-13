@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, forkJoin } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -14,6 +15,7 @@ import {
   PayServiceOrder,
   ServiceMeasurement,
   ServiceOrder,
+  ServiceOrderExecutionStatus,
   ServiceOrderCreateContext,
   UpdateServiceMeasurement,
   UpdateServiceOrderContract,
@@ -30,6 +32,17 @@ export class ServiceOrderService {
 
   getAll(): Observable<ServiceOrder[]> {
     return this.http.get<ServiceOrder[]>(`${this.apiUrl}/ServiceOrder`);
+  }
+
+  export(search: string, status: ServiceOrderExecutionStatus | null): Observable<Blob> {
+    let params = new HttpParams();
+    if (search.trim()) params = params.set('search', search.trim());
+    if (status !== null) params = params.set('status', String(status));
+
+    return this.http.get(`${this.apiUrl}/ServiceOrder/export`, {
+      params,
+      responseType: 'blob'
+    });
   }
 
   getById(id: string): Observable<ServiceOrder> {

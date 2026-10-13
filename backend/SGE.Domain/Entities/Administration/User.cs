@@ -43,6 +43,11 @@ public class User : BaseSoftDeleteEntity
         PhoneNumber = phone;
     }
 
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = passwordHash;
+    }
+
     public void UpdateProfile(
         string firstName,
         string lastName,

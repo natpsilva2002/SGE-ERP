@@ -4,6 +4,9 @@
     <h1>Ordens de Compra</h1>
     <p>Consulte compromissos de material, pagamentos e recebimentos em um só lugar.</p>
   </div>
+  <button type="button" class="export-action" [disabled]="exporting()" (click)="exportExcel()">
+    {{ exporting() ? 'Gerando Excel...' : 'Exportar Excel' }}
+  </button>
 </section>
 
 <nav class="tabbar" aria-label="Filtro de recebimento">

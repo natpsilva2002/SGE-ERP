@@ -28,6 +28,7 @@ export class ServiceOrderListComponent implements OnInit {
 
   readonly searchControl = new FormControl('', { nonNullable: true });
   readonly loading = signal(false);
+  readonly exporting = signal(false);
   readonly error = signal('');
   readonly serviceOrders = signal<ServiceOrder[]>([]);
   readonly selectedStatus = signal<ServiceOrderExecutionStatus | null>(null);
@@ -65,6 +66,18 @@ export class ServiceOrderListComponent implements OnInit {
     this.selectedStatus.set(status);
   }
 
+  exportExcel(): void {
+    if (this.exporting()) return;
+
+    this.exporting.set(true);
+    this.service.export(this.searchControl.value, this.selectedStatus())
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: (file) => this.downloadFile(file, 'ordens-de-servico.xlsx'),
+        error: (error) => this.error.set(getApiErrorMessage(error))
+      });
+  }
+
   countByStatus(status: ServiceOrderExecutionStatus | null): number {
     if (status === null) {
       return this.serviceOrders().length;
@@ -91,5 +104,14 @@ export class ServiceOrderListComponent implements OnInit {
 
   hasPendingAdvance(order: ServiceOrder): boolean {
     return order.advancePaymentRequests.some((request) => request.status === 1);
+  }
+
+  private downloadFile(file: Blob, fileName: string): void {
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthUser, LoginResponse } from './auth.models';
+import { AuthUser, ChangePasswordRequest, LoginResponse } from './auth.models';
 
 const tokenKey = 'sge_token';
 const userKey = 'sge_user';
@@ -30,6 +30,10 @@ export class AuthService {
       .pipe(
         tap((response) => this.storeSession(response))
       );
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/Auth/change-password`, request);
   }
 
   logout(redirect = true): void {

@@ -16,3 +16,8 @@ export interface LoginResponse {
   expiresAt: string;
   user: AuthUser;
 }
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}

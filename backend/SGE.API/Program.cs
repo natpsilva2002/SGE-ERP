@@ -186,6 +186,7 @@ builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IPurchaseOrderPdfService, PurchaseOrderPdfService>();
 builder.Services.AddScoped<IServiceOrderPdfService, ServiceOrderPdfService>();
+builder.Services.AddSingleton<ExcelExportService>();
 
 // ==========================================
 // Swagger

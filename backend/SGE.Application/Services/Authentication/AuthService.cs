@@ -41,6 +41,30 @@ public class AuthService : IAuthService
         };
     }
 
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.CurrentPassword))
+            throw new ArgumentException("Informe a senha atual.");
+
+        if (string.IsNullOrWhiteSpace(dto.NewPassword) || dto.NewPassword.Length < 8)
+            throw new ArgumentException("A nova senha deve conter pelo menos 8 caracteres.");
+
+        if (dto.CurrentPassword == dto.NewPassword)
+            throw new ArgumentException("A nova senha deve ser diferente da senha atual.");
+
+        var user = await _userRepository.GetByIdAsync(userId);
+
+        if (user == null || !user.IsActive)
+            throw new InvalidOperationException("Usuario autenticado nao encontrado.");
+
+        if (!IsPasswordValid(dto.CurrentPassword, user.PasswordHash))
+            throw new InvalidOperationException("A senha atual esta incorreta.");
+
+        user.ChangePassword(_passwordHasher.HashPassword(dto.NewPassword));
+        _userRepository.Update(user);
+        await _userRepository.SaveChangesAsync();
+    }
+
     private bool IsPasswordValid(string password, string passwordHash)
     {
         try

@@ -44,7 +44,7 @@
       <div class="user-area" *ngIf="user$ | async as user">
         <span class="topbar-avatar" aria-hidden="true">{{ user.name.slice(0, 2).toUpperCase() }}</span>
         <div class="user-meta">
-          <span class="user-name">{{ user.name }}</span>
+          <a class="user-name user-account-link" routerLink="/app/minha-conta">{{ user.name }}</a>
           <span class="user-role">{{ user.role }}</span>
         </div>
         <button class="logout-button" type="button" (click)="logout()">Sair</button>

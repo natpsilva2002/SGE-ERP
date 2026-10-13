@@ -42,7 +42,7 @@ public class WorkController : ControllerBase
     }
 
     // POST: api/Work
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpPost]
     public async Task<ActionResult<WorkDto>> Create(
         [FromBody] CreateWorkDto dto)
@@ -66,7 +66,7 @@ public class WorkController : ControllerBase
     }
 
     // PUT: api/Work/{id}
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<WorkDto>> Update(
         Guid id,
@@ -81,7 +81,7 @@ public class WorkController : ControllerBase
     }
 
     // DELETE: api/Work/{id}
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = AppRoles.BuyerOrAdmin)]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
     {

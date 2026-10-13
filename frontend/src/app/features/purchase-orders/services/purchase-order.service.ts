@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -19,6 +20,26 @@ export class PurchaseOrderService {
 
   getAll(): Observable<PurchaseOrder[]> {
     return this.http.get<PurchaseOrder[]>(`${this.apiUrl}/PurchaseOrder`);
+  }
+
+  export(filters: {
+    search: string;
+    status: number | 'all';
+    startDate: string;
+    endDate: string;
+    receivingTab: string;
+  }): Observable<Blob> {
+    let params = new HttpParams();
+    if (filters.search.trim()) params = params.set('search', filters.search.trim());
+    if (filters.status !== 'all') params = params.set('status', String(filters.status));
+    if (filters.startDate) params = params.set('startDate', filters.startDate);
+    if (filters.endDate) params = params.set('endDate', filters.endDate);
+    if (filters.receivingTab !== 'all') params = params.set('receivingTab', filters.receivingTab);
+
+    return this.http.get(`${this.apiUrl}/PurchaseOrder/export`, {
+      params,
+      responseType: 'blob'
+    });
   }
 
   getById(id: string): Observable<PurchaseOrder> {

@@ -9,6 +9,8 @@ using SGE.Application.Interfaces.Services.Authentication;
 using SGE.Application.Interfaces.Services.Purchasing;
 using SGE.Application.Security;
 using SGE.API.Services.FileStorage;
+using SGE.API.Services;
+using SGE.Domain.Enums;
 
 namespace SGE.API.Controllers.Purchasing;
 
@@ -23,6 +25,7 @@ public class PurchaseOrderController : ControllerBase
     private readonly IPurchaseOrderPdfService _pdfService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IFileStorage _fileStorage;
+    private readonly ExcelExportService _excelExportService;
 
     public PurchaseOrderController(
         IPurchaseOrderService service,
@@ -30,7 +33,8 @@ public class PurchaseOrderController : ControllerBase
         IPaymentService paymentService,
         IPurchaseOrderPdfService pdfService,
         ICurrentUserService currentUserService,
-        IFileStorage fileStorage)
+        IFileStorage fileStorage,
+        ExcelExportService excelExportService)
     {
         _service = service;
         _receiptService = receiptService;
@@ -38,6 +42,7 @@ public class PurchaseOrderController : ControllerBase
         _pdfService = pdfService;
         _currentUserService = currentUserService;
         _fileStorage = fileStorage;
+        _excelExportService = excelExportService;
     }
 
     // GET: api/PurchaseOrder
@@ -51,6 +56,28 @@ public class PurchaseOrderController : ControllerBase
             return Ok(purchaseOrders.Select(RedactFinancialData));
 
         return Ok(purchaseOrders);
+    }
+
+    [Authorize(Roles = AppRoles.PurchaseOrderReaders)]
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] string? search = null,
+        [FromQuery] int? status = null,
+        [FromQuery] DateTime? startDate = null,
+        [FromQuery] DateTime? endDate = null,
+        [FromQuery] string? receivingTab = null)
+    {
+        var orders = (await _service.GetAllAsync()).Where(order =>
+            (!status.HasValue || (Enum.IsDefined(typeof(PurchaseOrderStatus), status.Value) && order.Status == (PurchaseOrderStatus)status.Value)) &&
+            (!startDate.HasValue || order.IssueDate >= startDate.Value.Date) &&
+            (!endDate.HasValue || order.IssueDate <= endDate.Value.Date.AddDays(1).AddTicks(-1)) &&
+            MatchesSearch(order, search) &&
+            MatchesReceivingTab(order, receivingTab));
+
+        var file = _excelExportService.CreatePurchaseOrdersWorkbook(orders, CanViewFinancialData());
+        return File(file,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "ordens-de-compra.xlsx");
     }
 
     // GET: api/PurchaseOrder/{id}
@@ -315,6 +342,33 @@ public class PurchaseOrderController : ControllerBase
     private bool CanViewFinancialData()
     {
         return User.IsInRole(AppRoles.Finance) || User.IsInRole(AppRoles.Admin);
+    }
+
+    private static bool MatchesSearch(PurchaseOrderDto order, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return true;
+        return order.Number.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            order.SupplierName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            order.WorkName.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool MatchesReceivingTab(PurchaseOrderDto order, string? tab)
+    {
+        return tab?.ToLowerInvariant() switch
+        {
+            "approval" => order.PaymentStatus == PurchaseOrderPaymentStatus.Unpaid &&
+                !order.IsPaymentApproved && !order.PaymentApprovedAt.HasValue,
+            "pending" => !IsReceivingCompleted(order),
+            "completed" => IsReceivingCompleted(order),
+            _ => true
+        };
+    }
+
+    private static bool IsReceivingCompleted(PurchaseOrderDto order)
+    {
+        if (order.Status is PurchaseOrderStatus.Received or PurchaseOrderStatus.Completed) return true;
+        var items = order.Items.ToList();
+        return items.Count > 0 && items.All(item => item.QuantityPending <= 0);
     }
 
     private static object RedactFinancialData(PurchaseOrderDto order)

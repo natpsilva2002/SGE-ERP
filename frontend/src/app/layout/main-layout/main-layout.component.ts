@@ -81,12 +81,17 @@ export class MainLayoutComponent {
     {
       label: 'Cadastros',
       route: '/app/cadastros',
-      roles: [AppRoles.Admin]
+      roles: [AppRoles.Buyer, AppRoles.Admin]
     },
     {
       label: 'Administracao',
       route: '/app/administracao',
       roles: [AppRoles.Admin]
+    },
+    {
+      label: 'Minha conta',
+      route: '/app/minha-conta',
+      roles: [AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Finance, AppRoles.Admin]
     }
   ];
 
