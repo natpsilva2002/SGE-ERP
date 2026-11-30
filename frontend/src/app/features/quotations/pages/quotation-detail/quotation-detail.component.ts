@@ -742,10 +742,8 @@ export class QuotationDetailComponent implements OnInit {
       return 'A solicitacao vinculada nao possui itens.';
     }
 
-    for (const group of this.itemGroups()) {
-      if (group.proposals.length === 0) {
-        return `${this.itemLabel(group.requestItem)} ainda nao possui orcamento.`;
-      }
+    if (this.quotationItems().length === 0) {
+      return 'A cotacao precisa possuir pelo menos um orcamento.';
     }
 
     return '';
@@ -762,10 +760,6 @@ export class QuotationDetailComponent implements OnInit {
 
     if (selectedGroups.length !== 1) {
       return 'A cotacao precisa possuir exatamente um orcamento selecionado.';
-    }
-
-    if (!this.budgetComplete(selectedGroups[0])) {
-      return 'O orcamento selecionado precisa conter todos os materiais da solicitacao.';
     }
 
     return '';

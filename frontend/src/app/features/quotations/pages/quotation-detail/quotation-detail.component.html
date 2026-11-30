@@ -323,7 +323,6 @@
           <button
             *ngIf="!budgetSelected(budget)"
             type="button"
-            [disabled]="!budgetComplete(budget)"
             (click)="selectBudget(budget)">
             Selecionar orcamento
           </button>

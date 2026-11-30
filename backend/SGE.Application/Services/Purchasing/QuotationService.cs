@@ -425,18 +425,11 @@ public class QuotationService : IQuotationService
 
         var selectedSupplierId = selectedSupplierIds.Single();
 
-        if (!SupplierQuotedAllRequestItems(
-                quotationItems,
-                purchaseRequestItems,
-                selectedSupplierId))
+        if (selectedItems.Count != quotationItems.Count(x => x.SupplierId == selectedSupplierId) ||
+            selectedItems.Select(x => x.PurchaseRequestItemId).Distinct().Count() != selectedItems.Count ||
+            selectedItems.Any(x => purchaseRequestItems.All(y => y.Id != x.PurchaseRequestItemId)))
             throw new InvalidOperationException(
-                "O fornecedor selecionado precisa ter cotado todos os materiais da solicitacao.");
-
-        if (selectedItems.Count != purchaseRequestItems.Count ||
-            selectedItems.Any(x => x.SupplierId != selectedSupplierId) ||
-            purchaseRequestItems.Any(x => selectedItems.All(y => y.PurchaseRequestItemId != x.Id)))
-            throw new InvalidOperationException(
-                "O orcamento selecionado precisa conter uma oferta selecionada para cada material da solicitacao.");
+                "O orcamento selecionado precisa conter ofertas validas e selecionadas para os materiais cotados.");
 
         var selectedWithRequestItems = new List<SelectedQuotationItem>();
 
@@ -478,10 +471,6 @@ public class QuotationService : IQuotationService
         if (!purchaseRequestItems.Any())
             throw new InvalidOperationException(
                 "Nao e possivel enviar uma cotacao sem itens na solicitacao.");
-
-        if (purchaseRequestItems.Any(x => quotationItems.All(y => y.PurchaseRequestItemId != x.Id)))
-            throw new InvalidOperationException(
-                "Todos os itens da solicitacao precisam possuir pelo menos um orcamento antes do envio para aprovacao.");
 
         foreach (var quotationItem in quotationItems)
         {
@@ -531,17 +520,6 @@ public class QuotationService : IQuotationService
             throw new InvalidOperationException(
                 "Este fornecedor nao possui orcamento nesta cotacao.");
 
-        var purchaseRequestItems = (await _purchaseRequestItemRepository.FindAsync(
-                x => x.PurchaseRequestId == quotation.PurchaseRequestId))
-            .ToList();
-
-        if (!SupplierQuotedAllRequestItems(
-                quotationItems,
-                purchaseRequestItems,
-                supplierId))
-            throw new InvalidOperationException(
-                "Este fornecedor nao cotou todos os materiais da solicitacao.");
-
         foreach (var quotationItem in quotationItems)
         {
             if (quotationItem.SupplierId == supplierId)
@@ -553,19 +531,6 @@ public class QuotationService : IQuotationService
                 quotationItem.Unselect();
             }
         }
-    }
-
-    private static bool SupplierQuotedAllRequestItems(
-        IEnumerable<QuotationItem> quotationItems,
-        IEnumerable<PurchaseRequestItem> purchaseRequestItems,
-        Guid supplierId)
-    {
-        var supplierRequestItemIds = quotationItems
-            .Where(x => x.SupplierId == supplierId)
-            .Select(x => x.PurchaseRequestItemId)
-            .ToHashSet();
-
-        return purchaseRequestItems.All(x => supplierRequestItemIds.Contains(x.Id));
     }
 
     private List<PurchaseOrder> CreatePurchaseOrders(
