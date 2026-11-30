@@ -69,7 +69,7 @@ public class QuotationService : IQuotationService
     {
         var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
         if (quotation == null) return null;
-        if (!quotation.IsEditable) throw new InvalidOperationException("Anexos so podem ser alterados antes da aprovacao efetiva da cotacao.");
+        if (!quotation.CanAddAttachments) throw new InvalidOperationException("Novos anexos so podem ser incluidos enquanto a aprovacao final da cotacao estiver pendente.");
         var items = (await _quotationItemRepository.GetAllAsync()).Where(x => x.QuotationId == quotationId && x.SupplierId == supplierId);
         if (!items.Any()) throw new ArgumentException("O fornecedor informado nao possui orcamento nesta cotacao.");
         var attachment = new QuotationAttachment(quotationId, supplierId, originalFileName, filePath, contentType, fileSizeBytes, uploadedByUserId);

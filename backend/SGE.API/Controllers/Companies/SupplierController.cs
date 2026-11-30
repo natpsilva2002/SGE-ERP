@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SGE.Application.DTOs.Supplier;
 using SGE.Application.Interfaces.Services.Companies;
 using SGE.Application.Security;
+using SGE.Domain.Entities.Companies;
 
 namespace SGE.API.Controllers.Companies;
 
@@ -63,6 +64,10 @@ public class SupplierController : ControllerBase
                 message = ex.Message
             });
         }
+        catch (InvalidOperationException ex) when (ex.Message == Supplier.DuplicateDocumentMessage)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 
     // PUT: api/Supplier/{id}
@@ -72,12 +77,20 @@ public class SupplierController : ControllerBase
         Guid id,
         [FromBody] UpdateSupplierDto dto)
     {
-        var supplier = await _service.UpdateAsync(id, dto);
-
-        if (supplier == null)
-            return NotFound();
-
-        return Ok(supplier);
+        try
+        {
+            var supplier = await _service.UpdateAsync(id, dto);
+            if (supplier == null) return NotFound();
+            return Ok(supplier);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex) when (ex.Message == Supplier.DuplicateDocumentMessage)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 
     // DELETE: api/Supplier/{id}

@@ -6,6 +6,8 @@ import { AppRoles } from '../../../../core/auth/app-roles';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ConfirmService } from '../../../../shared/feedback/confirm.service';
 import { ToastService } from '../../../../shared/feedback/toast.service';
+import { SearchSelectComponent } from '../../../../shared/selection/search-select.component';
+import { supplierOptions } from '../../../../shared/selection/search-options';
 import {
   CatalogItem,
   PurchaseRequest,
@@ -60,7 +62,7 @@ interface BudgetDraft {
 @Component({
   selector: 'app-quotation-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, RouterLink],
+  imports: [DatePipe, NgFor, NgIf, RouterLink, SearchSelectComponent],
   templateUrl: './quotation-detail.component.html',
   styleUrl: './quotation-detail.component.css'
 })
@@ -106,6 +108,12 @@ export class QuotationDetailComponent implements OnInit {
     this.authService.hasRole([AppRoles.Buyer, AppRoles.Admin])
   );
 
+  readonly canAddAttachments = computed(() =>
+    [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval]
+      .includes(this.quotation()?.status as QuotationStatus) &&
+    this.authService.hasRole([AppRoles.Buyer, AppRoles.Admin])
+  );
+
   readonly canApprove = computed(() =>
     this.quotation()?.status === QuotationStatus.WaitingApproval &&
     this.authService.hasRole([AppRoles.Admin])
@@ -145,6 +153,7 @@ export class QuotationDetailComponent implements OnInit {
   readonly activeSuppliers = computed(() =>
     this.suppliers().filter((supplier) => supplier.isActive !== false)
   );
+  readonly supplierChoices = computed(() => supplierOptions(this.activeSuppliers()));
 
   readonly itemGroups = computed<RequestItemGroup[]>(() =>
     this.requestItems().map((requestItem) => ({
@@ -207,6 +216,7 @@ export class QuotationDetailComponent implements OnInit {
   }
 
   uploadBudgetAttachments(supplierId: string): void {
+    if (!this.canAddAttachments() || this.saving()) return;
     const files = this.selectedBudgetFiles();
     if (!files.length) return;
     const quotation = this.quotation();

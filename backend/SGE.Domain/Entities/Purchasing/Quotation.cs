@@ -42,6 +42,9 @@ public class Quotation : BaseSoftDeleteEntity
     public bool IsEditable => Status != QuotationStatus.Approved &&
         Status != QuotationStatus.Completed;
 
+    public bool CanAddAttachments => Status is QuotationStatus.Draft or
+        QuotationStatus.WaitingApproval or QuotationStatus.WaitingSecondApproval;
+
     private Quotation()
     {
     }

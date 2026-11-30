@@ -20,6 +20,7 @@ import {
 import { CreateSupplier, Supplier, UpdateSupplier } from '../quotations/models/quotation.models';
 import { UnitOfMeasure, CreateUnitOfMeasure, UpdateUnitOfMeasure } from '../../shared/models/unit-of-measure.models';
 import { UnitOfMeasureService } from '../../shared/services/unit-of-measure.service';
+import { filterOptions, materialOptions, supplierOptions } from '../../shared/selection/search-options';
 
 type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
 
@@ -126,7 +127,7 @@ type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
 
       <label class="search">
         <span>Buscar fornecedor</span>
-        <input type="search" [value]="supplierSearch()" (input)="supplierSearch.set($any($event.target).value)" placeholder="Buscar nome ou CNPJ...">
+        <input type="search" [value]="supplierSearch()" (input)="supplierSearch.set($any($event.target).value)" placeholder="Buscar nome ou CNPJ/CPF...">
       </label>
 
       <form class="editor supplier-editor" *ngIf="showSupplierForm()" [formGroup]="supplierForm" (ngSubmit)="saveSupplier()">
@@ -139,8 +140,11 @@ type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
           <input type="text" formControlName="tradeName">
         </label>
         <label>
-          <span>CNPJ</span>
-          <input type="text" formControlName="document" maxlength="18" (input)="formatSupplierDocument()">
+          <span>CNPJ/CPF</span>
+          <input type="text" formControlName="document" maxlength="18" (input)="formatSupplierDocument()"
+            [attr.aria-invalid]="hasDuplicateSupplierDocument() ? 'true' : null"
+            [attr.aria-describedby]="hasDuplicateSupplierDocument() ? 'supplier-document-error' : null">
+          <small *ngIf="hasDuplicateSupplierDocument()" id="supplier-document-error" role="alert">Já existe um fornecedor cadastrado com este documento.</small>
         </label>
         <label>
           <span>Inscricao Estadual</span>
@@ -600,22 +604,18 @@ export class RegistrationsPageComponent implements OnInit {
   }
 
   readonly filteredMaterials = computed(() => {
-    const term = this.materialSearch().trim().toLowerCase();
-    return this.materials().filter((item) =>
-      item.description.toLowerCase().includes(term) ||
-      item.unit.toLowerCase().includes(term)
-    );
+    const items = this.materials();
+    if (!this.materialSearch().trim()) return items;
+    const choices = materialOptions(items).map((option, index) => ({ ...option, terms: [...option.terms, items[index].unit] }));
+    const byId = new Map(items.map(item => [item.id, item]));
+    return filterOptions(choices, this.materialSearch()).map(option => byId.get(option.value)!);
   });
 
   readonly filteredSuppliers = computed(() => {
-    const term = this.supplierSearch().trim().toLowerCase();
-    const digits = term.replace(/\D/g, '');
-
-    return this.suppliers().filter((supplier) =>
-      supplier.corporateName.toLowerCase().includes(term) ||
-      supplier.tradeName.toLowerCase().includes(term) ||
-      supplier.document.includes(digits)
-    );
+    const suppliers = this.suppliers();
+    if (!this.supplierSearch().trim()) return suppliers;
+    const byId = new Map(suppliers.map(supplier => [supplier.id, supplier]));
+    return filterOptions(supplierOptions(suppliers), this.supplierSearch()).map(option => byId.get(option.value)!);
   });
 
   readonly filteredWorks = computed(() => {
@@ -651,7 +651,7 @@ export class RegistrationsPageComponent implements OnInit {
   readonly supplierForm = this.fb.nonNullable.group({
     corporateName: ['', Validators.required],
     tradeName: [''],
-    document: ['', [Validators.required, Validators.pattern(/^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/)]],
+    document: ['', [Validators.required, Validators.pattern(/^(?:\d{11}|\d{14}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/)]],
     stateRegistration: [''],
     contactName: [''],
     phone: [''],
@@ -841,6 +841,11 @@ export class RegistrationsPageComponent implements OnInit {
   }
 
   saveSupplier(): void {
+    if (this.hasDuplicateSupplierDocument()) {
+      this.toast.error('Já existe um fornecedor cadastrado com este documento.');
+      this.supplierForm.controls.document.markAsTouched();
+      return;
+    }
     if (this.supplierForm.invalid || this.saving()) {
       this.supplierForm.markAllAsTouched();
       return;
@@ -1087,8 +1092,15 @@ export class RegistrationsPageComponent implements OnInit {
     this.supplierForm.controls.document.setValue(this.formatCnpj(value), { emitEvent: false });
   }
 
+  hasDuplicateSupplierDocument(): boolean {
+    const document = this.supplierForm.controls.document.value.replace(/\D/g, '');
+    return !!document && this.suppliers().some(supplier => supplier.id !== this.editingSupplierId() &&
+      supplier.document.replace(/\D/g, '') === document);
+  }
+
   formatCnpj(document: string): string {
     const digits = (document || '').replace(/\D/g, '').slice(0, 14);
+    if (digits.length === 11) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
     if (digits.length <= 2) return digits;
     if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
     if (digits.length <= 8) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;

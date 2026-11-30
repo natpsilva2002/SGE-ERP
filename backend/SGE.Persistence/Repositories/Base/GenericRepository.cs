@@ -47,7 +47,7 @@ public class GenericRepository<TEntity> : IGenericRepository<TEntity>
         _dbSet.Remove(entity);
     }
 
-    public async Task SaveChangesAsync()
+    public virtual async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();
     }

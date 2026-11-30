@@ -7,6 +7,8 @@ import { AppRoles } from '../../../../core/auth/app-roles';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ConfirmService } from '../../../../shared/feedback/confirm.service';
 import { ToastService } from '../../../../shared/feedback/toast.service';
+import { SearchSelectComponent } from '../../../../shared/selection/search-select.component';
+import { materialOptions } from '../../../../shared/selection/search-options';
 import {
   CatalogItem,
   Company,
@@ -35,7 +37,7 @@ import { UnitOfMeasureService } from '../../../../shared/services/unit-of-measur
 @Component({
   selector: 'app-purchase-request-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink, SearchSelectComponent],
   templateUrl: './purchase-request-detail.component.html',
   styleUrl: './purchase-request-detail.component.css'
 })
@@ -128,6 +130,7 @@ export class PurchaseRequestDetailComponent implements OnInit {
   readonly activeCatalogItems = computed(() =>
     this.catalogItems().filter((item) => item.isActive !== false)
   );
+  readonly materialChoices = computed(() => materialOptions(this.activeCatalogItems()));
 
   readonly selectedItemUnit = computed(() => {
     const itemId = this.itemForm.controls.itemId.value;

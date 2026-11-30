@@ -54,12 +54,7 @@
 
           <label>
             <span>Material</span>
-            <select formControlName="itemId">
-              <option value="">Selecione</option>
-              <option *ngFor="let item of activeCatalogItems()" [value]="item.id">
-                {{ item.description }}
-              </option>
-            </select>
+            <app-search-select label="Material" formControlName="itemId" [options]="materialChoices()"></app-search-select>
           </label>
 
           <button type="button" class="secondary-action" (click)="addMaterialItem()">+ Adicionar item</button>

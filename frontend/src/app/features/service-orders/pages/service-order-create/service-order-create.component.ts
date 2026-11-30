@@ -4,6 +4,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ToastService } from '../../../../shared/feedback/toast.service';
+import { SearchSelectComponent } from '../../../../shared/selection/search-select.component';
+import { supplierOptions } from '../../../../shared/selection/search-options';
 import { PurchaseRequest } from '../../../purchase-requests/models/purchase-request.models';
 import { PurchaseRequestStatus } from '../../../purchase-requests/models/purchase-request-status';
 import { PurchaseRequestType } from '../../../purchase-requests/models/purchase-request-type';
@@ -17,7 +19,7 @@ import { ServiceOrder } from '../../models/service-order.models';
 @Component({
   selector: 'app-service-order-create',
   standalone: true,
-  imports: [NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [NgFor, NgIf, ReactiveFormsModule, RouterLink, SearchSelectComponent],
   templateUrl: './service-order-create.component.html',
   styleUrl: './service-order-create.component.css'
 })
@@ -30,6 +32,7 @@ export class ServiceOrderCreateComponent implements OnInit {
 
   readonly purchaseRequests = signal<PurchaseRequest[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
+  readonly supplierChoices = computed(() => supplierOptions(this.suppliers()));
   readonly units = signal<UnitOfMeasure[]>([]);
   readonly serviceOrders = signal<ServiceOrder[]>([]);
   readonly loading = signal(false);

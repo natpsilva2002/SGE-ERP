@@ -54,6 +54,8 @@ Controles usam raio de 6px e superfícies usam raio de 8px. Badges de estado pod
 
 ## Components
 
+Seleções de materiais e fornecedores usam `shared/selection/SearchSelectComponent`, baseado no autocomplete do Angular Material, com o mesmo campo de 40px, borda e raio dos controles existentes. O componente compartilhado é responsável pelo popup, teclado, valor/touched/disabled dos formulários e estado sem resultados. `search-options.ts` centraliza a ordem alfabética pt-BR, normalização de acentos e prioridade de prefixos; código e documento também participam da busca. A pesquisa é local e transitória, sem persistir documentos ou texto de busca na URL. O popup usa os tokens globais de `styles.css`, acompanha a largura do campo e tem altura limitada.
+
 O dashboard usa os tokens CSS globais em `frontend/src/styles.css` e o mesmo cabeçalho, botão, link, estado vazio e feedback das telas de módulo. Pendências e atividades usam marcadores semânticos discretos; valores financeiros aparecem somente quando autorizados pelo backend.
 
 A visão gerencial Gastos por Obra usa abas discretas no cabeçalho de Início, filtros compactos, cards de resumo e tabelas com rolagem horizontal em telas estreitas. Gráficos permanecem simples, com barras semânticas para Material e Serviço e sem transformar a tela operacional em BI.

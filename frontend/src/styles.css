@@ -1,3 +1,5 @@
+@import '@angular/cdk/overlay-prebuilt.css';
+
 :root {
   color-scheme: light;
   --bg: #f4f6f8;
@@ -22,6 +24,21 @@
   --shadow: 0 2px 8px rgba(24, 34, 45, 0.07);
   font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
 }
+
+/* Shared material/supplier autocomplete. The Material overlay owns positioning and keyboard navigation. */
+.sge-search-panel.mat-mdc-autocomplete-panel {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: var(--shadow); max-height: 256px; padding: 4px 0;
+  --mat-option-label-text-font: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  --mat-option-label-text-size: 14px;
+  --mat-option-label-text-color: var(--text);
+  --mat-option-hover-state-layer-color: var(--surface-muted);
+  --mat-option-focus-state-layer-color: var(--surface-muted);
+  --mat-option-selected-state-label-text-color: var(--primary);
+  --mat-option-selected-state-layer-color: var(--surface-muted);
+}
+.sge-search-panel .mat-mdc-option { min-height: 40px; white-space: normal; overflow-wrap: anywhere; }
+.sge-search-panel .mat-mdc-option small { color: var(--muted); }
 
 * {
   box-sizing: border-box;

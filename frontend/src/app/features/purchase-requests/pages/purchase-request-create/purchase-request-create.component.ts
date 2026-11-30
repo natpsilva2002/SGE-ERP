@@ -6,6 +6,8 @@ import { finalize, forkJoin } from 'rxjs';
 import { AppRoles } from '../../../../core/auth/app-roles';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../shared/feedback/toast.service';
+import { SearchSelectComponent } from '../../../../shared/selection/search-select.component';
+import { materialOptions } from '../../../../shared/selection/search-options';
 import { CatalogItem, Work } from '../../models/purchase-request.models';
 import {
   PurchaseRequestType,
@@ -25,7 +27,7 @@ interface MaterialDraftItem {
 @Component({
   selector: 'app-purchase-request-create',
   standalone: true,
-  imports: [NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [NgFor, NgIf, ReactiveFormsModule, RouterLink, SearchSelectComponent],
   templateUrl: './purchase-request-create.component.html',
   styleUrl: './purchase-request-create.component.css'
 })
@@ -50,6 +52,7 @@ export class PurchaseRequestCreateComponent implements OnInit {
   readonly activeCatalogItems = computed(() =>
     this.catalogItems().filter((item) => item.isActive !== false)
   );
+  readonly materialChoices = computed(() => materialOptions(this.activeCatalogItems()));
   readonly selectedMaterialUnit = computed(() => {
     const itemId = this.materialItemForm.controls.itemId.value;
     return this.catalogItems().find((item) => item.id === itemId)?.unit ?? '';

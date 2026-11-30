@@ -162,17 +162,17 @@ public class SupplierService : ISupplierService
 
     private async Task EnsureValidDocumentAsync(string document, Guid? ignoredId = null)
     {
-        if (document.Length != 14)
-            throw new ArgumentException("O CNPJ do fornecedor deve conter 14 digitos.");
+        if (document.Length is not (11 or 14))
+            throw new ArgumentException("O CPF/CNPJ do fornecedor deve conter 11 ou 14 digitos.");
 
         if (await _repository.ExistsByDocumentAsync(document, ignoredId))
-            throw new InvalidOperationException("Ja existe um fornecedor cadastrado com este CNPJ.");
+            throw new InvalidOperationException(Supplier.DuplicateDocumentMessage);
     }
 
     private static string NormalizeDocument(string document)
     {
         return new string((document ?? string.Empty)
-            .Where(char.IsDigit)
+            .Where(character => character is >= '0' and <= '9')
             .ToArray());
     }
 }

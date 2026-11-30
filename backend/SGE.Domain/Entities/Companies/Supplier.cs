@@ -2,6 +2,8 @@ using SGE.Domain.Common;
 namespace SGE.Domain.Entities.Companies;
 public class Supplier : BaseSoftDeleteEntity
 {
+    public const string DuplicateDocumentMessage = "Já existe um fornecedor cadastrado com este documento.";
+
     public Guid? CompanyId { get; private set; }
 
     public string CorporateName { get; private set; } = string.Empty;

@@ -106,15 +106,11 @@
 
       <label class="supplier-field">
         <span>Fornecedor</span>
-        <select
+        <app-search-select label="Fornecedor" [options]="supplierChoices()"
           [value]="budgetDraft().supplierId"
           [disabled]="!!editingBudgetSupplierId()"
-          (change)="updateBudgetDraft({ supplierId: $any($event.target).value })">
-          <option value="">Selecione</option>
-          <option *ngFor="let supplier of activeSuppliers()" [value]="supplier.id">
-            {{ supplier.tradeName || supplier.corporateName }} - {{ formatCnpj(supplier.document) }}
-          </option>
-        </select>
+          (valueChange)="updateBudgetDraft({ supplierId: $event })">
+        </app-search-select>
       </label>
 
       <div class="quoted-materials">
@@ -299,7 +295,7 @@
             <button type="button" class="secondary" (click)="downloadQuotationAttachment(attachment)">Baixar</button>
             <button *ngIf="canManageDraft()" type="button" class="danger" (click)="deleteQuotationAttachment(attachment)">Excluir</button>
           </div>
-          <div *ngIf="canManageDraft()" class="card-actions">
+          <div *ngIf="canAddAttachments()" class="card-actions">
             <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onBudgetFilesSelected(budget.supplierId, $event)">
             <div class="selected-files" *ngIf="selectedBudgetSupplierId() === budget.supplierId && selectedBudgetFiles().length">
               <div *ngFor="let file of selectedBudgetFiles(); let fileIndex = index">

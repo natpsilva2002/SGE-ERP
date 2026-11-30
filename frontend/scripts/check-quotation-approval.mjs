@@ -21,6 +21,11 @@ import assert from 'node:assert/strict';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { FormBuilder } from '@angular/forms';
+import { RegistrationsPageComponent } from './src/app/features/placeholders/registrations-page.component';
+import { AdministrationService } from './src/app/features/administration/services/administration.service';
+import { UnitOfMeasureService } from './src/app/shared/services/unit-of-measure.service';
 import { AuthService } from './src/app/core/auth/auth.service';
 import { AppRoles } from './src/app/core/auth/app-roles';
 import { ConfirmService } from './src/app/shared/feedback/confirm.service';
@@ -35,6 +40,7 @@ for (const count of [3, 1]) {
   let userId = 'admin-1';
   let component;
   const api = {
+    uploadQuotationAttachments: () => { calls.push('upload'); return of(component.quotation()); },
     submitForApproval: () => { calls.push('submit'); return of({ ...component.quotation(), status: QuotationStatus.WaitingApproval }); },
     selectSupplier: () => { calls.push('select'); return of(component.quotation()); },
     approve: () => {
@@ -99,9 +105,84 @@ for (const count of [3, 1]) {
   component.approve();
   assert.equal(calls.length, callsBeforeEmpty);
   assert.equal(errors.length, 2);
+  for (const status of [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval, QuotationStatus.Approved, QuotationStatus.Completed, QuotationStatus.Rejected]) {
+    component.quotation.set({ ...component.quotation(), status });
+    const allowed = [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval].includes(status);
+    assert.equal(component.canAddAttachments(), allowed);
+    assert.equal(component.canManageDraft(), status === QuotationStatus.Draft);
+    component.selectedBudgetFiles.set([{ name: 'budget.pdf' }]);
+    const callsBeforeUpload = calls.length;
+    component.uploadBudgetAttachments('supplier');
+    assert.equal(calls.length, callsBeforeUpload + (allowed ? 1 : 0));
+    assert.equal(component.quotation().status, status);
+    assert.equal(component.quotation().firstApprovedByUserId, 'admin-1');
+  }
+  component.quotation.set({ ...component.quotation(), status: QuotationStatus.WaitingApproval });
+  for (const profile of [AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Finance]) {
+    role = profile;
+    component.quotation.set({ ...component.quotation() });
+    assert.equal(component.canAddAttachments(), profile === AppRoles.Buyer);
+    assert.equal(component.canManageDraft(), false);
+  }
   injector.destroy();
   console.log('PASS: Angular component ' + count + '/3 quoted materials, permissions, two approvals, guards and item integrity');
 }
+console.log('PASS: attachment permissions in draft, first/second pending approval and final states; upload preserves approval and never opens budget editing');
+
+const supplierCalls = [];
+const supplierErrors = [];
+const registrationInjector = Injector.create({ providers: [
+  { provide: ActivatedRoute, useValue: {} },
+  { provide: FormBuilder, useValue: new FormBuilder() },
+  { provide: HttpClient, useValue: {
+    post: (_url, dto) => { supplierCalls.push('create'); return of({ ...dto, id: 'saved-' + supplierCalls.length }); },
+    put: (url, dto) => { supplierCalls.push('update'); return of({ ...dto, id: url.split('/').pop() }); }
+  } },
+  { provide: AuthService, useValue: { hasRole: () => true } },
+  { provide: AdministrationService, useValue: {} },
+  { provide: UnitOfMeasureService, useValue: {} },
+  { provide: ToastService, useValue: { success: () => {}, error: message => supplierErrors.push(message) } }
+] });
+const registrations = runInInjectionContext(registrationInjector, () => new RegistrationsPageComponent());
+registrations.materials.set([
+  { id: 'material-2', description: 'Cimento água', code: 'MAT-02', unit: 'UN' },
+  { id: 'material-1', description: 'Água', code: 'MAT-01', unit: 'L' }
+]);
+registrations.materialSearch.set('AGUA');
+assert.deepEqual(registrations.filteredMaterials().map(item => item.id), ['material-1', 'material-2']);
+registrations.materialSearch.set('MAT-02');
+assert.deepEqual(registrations.filteredMaterials().map(item => item.id), ['material-2']);
+registrations.startNewSupplier();
+registrations.supplierForm.patchValue({ corporateName: 'São Bento', document: '12.345.678/0001-90' });
+registrations.saveSupplier();
+assert.deepEqual(supplierCalls, ['create']);
+registrations.supplierSearch.set('sao');
+assert.equal(registrations.filteredSuppliers().length, 1);
+registrations.supplierSearch.set('not-found');
+assert.equal(registrations.filteredSuppliers().length, 0);
+registrations.supplierSearch.set('12345678');
+assert.equal(registrations.filteredSuppliers().length, 1);
+registrations.startNewSupplier();
+registrations.supplierForm.patchValue({ corporateName: 'Other', document: '12345678000190' });
+registrations.saveSupplier();
+assert.equal(supplierCalls.length, 1);
+assert.equal(supplierErrors.pop(), 'Já existe um fornecedor cadastrado com este documento.');
+registrations.editSupplier(registrations.suppliers()[0]);
+assert.equal(registrations.hasDuplicateSupplierDocument(), false);
+registrations.saveSupplier();
+assert.deepEqual(supplierCalls, ['create', 'update']);
+registrations.startNewSupplier();
+registrations.supplierForm.patchValue({ corporateName: 'CPF supplier', document: '123.456.789-01' });
+registrations.saveSupplier();
+assert.deepEqual(supplierCalls, ['create', 'update', 'create']);
+const cpfSupplier = registrations.suppliers().find(supplier => supplier.document === '123.456.789-01');
+registrations.editSupplier(cpfSupplier);
+registrations.supplierForm.controls.document.setValue('12345678000190');
+registrations.saveSupplier();
+assert.equal(supplierCalls.length, 3);
+assert.equal(supplierErrors.pop(), 'Já existe um fornecedor cadastrado com este documento.');
+registrationInjector.destroy();
+console.log('PASS: supplier create/edit, normalized duplicates, self-exclusion and CPF/CNPJ form validation');
 `
     },
     bundle: true,

@@ -49,12 +49,7 @@
 
     <label>
       <span>Prestador</span>
-      <select formControlName="supplierId">
-        <option value="">Selecione</option>
-        <option *ngFor="let supplier of suppliers()" [value]="supplier.id">
-          {{ supplierLabel(supplier) }}
-        </option>
-      </select>
+      <app-search-select label="Prestador" formControlName="supplierId" [options]="supplierChoices()"></app-search-select>
     </label>
 
     <label>

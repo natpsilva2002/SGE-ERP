@@ -31,14 +31,22 @@ foreach (var quotedCount in new[] { 3, 1 })
 {
     var fixture = new Fixture(quotedCount);
     var before = JsonSerializer.Serialize(fixture.RequestItems);
+    await CheckAttachment(fixture, QuotationStatus.Draft);
     await fixture.Service.SubmitForApprovalAsync(fixture.Quotation.Id);
+    await CheckAttachment(fixture, QuotationStatus.WaitingApproval);
     await fixture.Service.SelectSupplierAsync(fixture.Quotation.Id, fixture.Supplier.Id);
     var first = await fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[0].Id });
     Check(first!.Quotation.Status == QuotationStatus.WaitingSecondApproval && !first.PurchaseOrders.Any(), "first approval does not generate orders");
+    await CheckAttachment(fixture, QuotationStatus.WaitingSecondApproval);
     await Reject(() => fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[0].Id }), "same second approver");
     Check(fixture.Orders.Count == 0 && fixture.Approvals.Count == 1, "invalid second approval has no side effects");
     var second = await fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[1].Id });
     var order = fixture.Orders.Single();
+    await Reject(() => CheckAttachment(fixture, QuotationStatus.Approved), "cannot add attachments after final approval");
+    Check(fixture.Quotation.Attachments.Count == 3, "all existing attachments remain after final approval");
+    var savedAttachment = fixture.Quotation.Attachments.First();
+    var download = await fixture.Service.GetAttachmentAsync(fixture.Quotation.Id, savedAttachment.Id);
+    Check(download?.FilePath == savedAttachment.FilePath && download?.FileName == "budget.pdf", "approved quotation attachments remain downloadable");
     Check(second!.Quotation.Status == QuotationStatus.Approved && !fixture.Quotation.IsEditable, "second approval finalizes and locks quotation");
     Check(fixture.Request.Status == PurchaseRequestStatus.PurchaseOrderGenerated, "request advances to order generated");
     Check(order.Status == PurchaseOrderStatus.Approved && order.Items.Count == quotedCount, "only selected quoted items reach approved order");
@@ -119,7 +127,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CheckCurrentUser>();
 builder.Services.AddSingleton<IQuotationService>(httpFixture.Service);
-builder.Services.AddSingleton(Stub<IFileStorage>.Create((_, _) => throw new InvalidOperationException("Storage must not be used.")));
+builder.Services.AddSingleton<IFileStorage>(new MemoryFileStorage());
 await using var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -136,6 +144,11 @@ foreach (var role in new[] { "", AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Fi
         using var response = await client.SendAsync(new HttpRequestMessage(method, basePath + path) { Content = JsonContent.Create(new { }) });
         Check(response.StatusCode == (role == "" ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden), $"HTTP authorization: {role} {path}");
     }
+    if (role != AppRoles.Buyer)
+    {
+        using var forbiddenUpload = await PostAttachment(client, basePath, httpFixture.Supplier.Id);
+        Check(forbiddenUpload.StatusCode == (role == "" ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden), "attachment upload preserves role restrictions");
+    }
 }
 Check(httpFixture.Approvals.Count == 0 && httpFixture.Items.All(x => !x.Selected), "forbidden calls cannot mutate data");
 client.DefaultRequestHeaders.Remove("Check-Role");
@@ -143,19 +156,35 @@ client.DefaultRequestHeaders.Add("Check-Role", AppRoles.Admin);
 client.DefaultRequestHeaders.Add("Check-User", httpFixture.Users[0].Id.ToString());
 using (var select = await client.PatchAsync(basePath + $"/select-supplier/{httpFixture.Supplier.Id}", null))
     Check(select.StatusCode == HttpStatusCode.OK, "admin can select partial supplier via HTTP");
+using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
+    Check(upload.StatusCode == HttpStatusCode.OK && httpFixture.Quotation.Status == QuotationStatus.WaitingApproval, "upload during first pending approval preserves state");
 using (var approve = await client.PostAsJsonAsync(basePath + "/approve", new { userId = httpFixture.Users[1].Id }))
 {
     Check(approve.StatusCode == HttpStatusCode.OK, "admin first approval via HTTP");
     Check(httpFixture.Quotation.FirstApprovedByUserId == httpFixture.Users[0].Id, "controller uses authenticated identity instead of supplied user ID");
 }
+client.DefaultRequestHeaders.Remove("Check-Role");
+client.DefaultRequestHeaders.Add("Check-Role", AppRoles.Buyer);
+using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
+    Check(upload.StatusCode == HttpStatusCode.OK && httpFixture.Quotation.Status == QuotationStatus.WaitingSecondApproval, "buyer upload during second pending approval preserves state");
+client.DefaultRequestHeaders.Remove("Check-Role");
+client.DefaultRequestHeaders.Add("Check-Role", AppRoles.Admin);
 using (var sameUser = await client.PostAsJsonAsync(basePath + "/approve", new { }))
     Check(sameUser.StatusCode == HttpStatusCode.BadRequest, "same admin cannot perform second approval via HTTP");
 client.DefaultRequestHeaders.Remove("Check-User");
 client.DefaultRequestHeaders.Add("Check-User", httpFixture.Users[1].Id.ToString());
 using (var final = await client.PostAsJsonAsync(basePath + "/approve", new { }))
     Check(final.StatusCode == HttpStatusCode.OK && httpFixture.Orders.Single().Items.Count == 1, "second admin generates partial order via HTTP");
+using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
+    Check(upload.StatusCode == HttpStatusCode.BadRequest && httpFixture.Quotation.Attachments.Count == 2, "final approval blocks new uploads without changing existing attachments");
+foreach (var attachment in httpFixture.Quotation.Attachments)
+{
+    using var downloadResponse = await client.GetAsync(basePath + $"/attachments/{attachment.Id}");
+    Check(downloadResponse.StatusCode == HttpStatusCode.OK && (await downloadResponse.Content.ReadAsByteArrayAsync()).SequenceEqual("budget"u8.ToArray()), "all existing files remain downloadable after final approval");
+}
 await app.StopAsync();
 Console.WriteLine("PASS: real HTTP 401/403, authorized two-step approval, identity and partial order generation");
+Console.WriteLine("PASS: attachments before/through pending approval, final upload blocking, existing downloads and unchanged approval flow/roles.");
 Console.WriteLine("All quotation regression checks passed (no real database or storage).");
 
 static void Check(bool condition, string message)
@@ -168,6 +197,25 @@ static async Task Reject(Func<Task> operation, string message)
     try { await operation(); }
     catch (InvalidOperationException) { return; }
     throw new Exception($"Expected rejection: {message}");
+}
+
+static async Task CheckAttachment(Fixture fixture, QuotationStatus expectedStatus)
+{
+    var firstApproval = fixture.Quotation.FirstApprovedByUserId;
+    await fixture.Service.AddAttachmentAsync(fixture.Quotation.Id, fixture.Supplier.Id, "budget.pdf",
+        $"quotation-attachments/{Guid.NewGuid():N}.pdf", "application/pdf", 3, fixture.Users[0].Id);
+    Check(fixture.Quotation.Status == expectedStatus && fixture.Quotation.FirstApprovedByUserId == firstApproval,
+        "adding attachment preserves approval state and approver");
+}
+
+static async Task<HttpResponseMessage> PostAttachment(HttpClient client, string basePath, Guid supplierId)
+{
+    using var body = new MultipartFormDataContent();
+    body.Add(new StringContent(supplierId.ToString()), "supplierId");
+    var file = new ByteArrayContent("budget"u8.ToArray());
+    file.Headers.ContentType = new("application/pdf");
+    body.Add(file, "files", "budget.pdf");
+    return await client.PostAsync(basePath + "/attachments", body);
 }
 
 sealed class Fixture
@@ -196,6 +244,7 @@ sealed class Fixture
         {
             "GetByIdAsync" or "GetByIdWithApprovalsAsync" => Task.FromResult<Quotation?>(Quotation),
             "Update" => null,
+            "AddAttachmentAsync" => Task.CompletedTask,
             "SaveChangesAsync" => Task.CompletedTask,
             _ => throw new Exception(name)
         });
@@ -256,4 +305,20 @@ sealed class CheckCurrentUser(IHttpContextAccessor accessor) : ICurrentUserServi
     public string Name => "Check";
     public string Role => accessor.HttpContext!.User.FindFirstValue(ClaimTypes.Role)!;
     public bool IsAuthenticated => accessor.HttpContext!.User.Identity!.IsAuthenticated;
+}
+
+sealed class MemoryFileStorage : IFileStorage
+{
+    private readonly Dictionary<string, byte[]> files = [];
+    public async Task<string> UploadAsync(Stream content, string keyPrefix, string fileExtension, string contentType, CancellationToken cancellationToken = default, long? contentLength = null)
+    {
+        var key = $"{keyPrefix}/{Guid.NewGuid():N}{fileExtension}";
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        files[key] = buffer.ToArray();
+        return key;
+    }
+    public Task<Stream?> DownloadAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<Stream?>(files.TryGetValue(key, out var data) ? new MemoryStream(data) : null);
+    public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult(files.ContainsKey(key));
+    public Task DeleteAsync(string key, CancellationToken cancellationToken = default) { files.Remove(key); return Task.CompletedTask; }
 }
