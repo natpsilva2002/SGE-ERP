@@ -33,17 +33,17 @@ foreach (var quotedCount in new[] { 3, 1 })
     var before = JsonSerializer.Serialize(fixture.RequestItems);
     await CheckAttachment(fixture, QuotationStatus.Draft);
     await fixture.Service.SubmitForApprovalAsync(fixture.Quotation.Id);
-    await CheckAttachment(fixture, QuotationStatus.WaitingApproval);
+    await Reject(() => CheckAttachment(fixture, QuotationStatus.WaitingApproval), "second attachment during first approval");
     await fixture.Service.SelectSupplierAsync(fixture.Quotation.Id, fixture.Supplier.Id);
     var first = await fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[0].Id });
     Check(first!.Quotation.Status == QuotationStatus.WaitingSecondApproval && !first.PurchaseOrders.Any(), "first approval does not generate orders");
-    await CheckAttachment(fixture, QuotationStatus.WaitingSecondApproval);
+    await Reject(() => CheckAttachment(fixture, QuotationStatus.WaitingSecondApproval), "second attachment during second approval");
     await Reject(() => fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[0].Id }), "same second approver");
     Check(fixture.Orders.Count == 0 && fixture.Approvals.Count == 1, "invalid second approval has no side effects");
     var second = await fixture.Service.ApproveAsync(fixture.Quotation.Id, new() { UserId = fixture.Users[1].Id });
     var order = fixture.Orders.Single();
     await Reject(() => CheckAttachment(fixture, QuotationStatus.Approved), "cannot add attachments after final approval");
-    Check(fixture.Quotation.Attachments.Count == 3, "all existing attachments remain after final approval");
+    Check(fixture.Quotation.Attachments.Count == 1, "only the first attachment is preserved after final approval");
     var savedAttachment = fixture.Quotation.Attachments.First();
     var download = await fixture.Service.GetAttachmentAsync(fixture.Quotation.Id, savedAttachment.Id);
     Check(download?.FilePath == savedAttachment.FilePath && download?.FileName == "budget.pdf", "approved quotation attachments remain downloadable");
@@ -64,6 +64,19 @@ foreach (var quotedCount in new[] { 3, 1 })
 }
 
 await Reject(() => new Fixture(0).Submit(), "empty quotation");
+foreach (var pendingStatus in new[] { QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval })
+{
+    var pending = new Fixture(1);
+    await pending.Submit();
+    if (pendingStatus == QuotationStatus.WaitingSecondApproval)
+    {
+        await pending.Service.SelectSupplierAsync(pending.Quotation.Id, pending.Supplier.Id);
+        await pending.Approve();
+    }
+    await CheckAttachment(pending, pendingStatus);
+    await Reject(() => CheckAttachment(pending, pendingStatus), "only one file across pending approval levels");
+    Check(pending.Quotation.Attachments.Count == 1, "pending quotation keeps one attachment");
+}
 var competing = new Fixture(1);
 var otherProposal = new QuotationItem(competing.Quotation.Id, competing.RequestItems[1].Id,
     competing.Supplier.Id, 50m, 100m, 2, paymentCondition: "Pix");
@@ -158,6 +171,8 @@ using (var select = await client.PatchAsync(basePath + $"/select-supplier/{httpF
     Check(select.StatusCode == HttpStatusCode.OK, "admin can select partial supplier via HTTP");
 using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
     Check(upload.StatusCode == HttpStatusCode.OK && httpFixture.Quotation.Status == QuotationStatus.WaitingApproval, "upload during first pending approval preserves state");
+using (var multiple = await PostAttachment(client, basePath, httpFixture.Supplier.Id, 2))
+    Check(multiple.StatusCode == HttpStatusCode.BadRequest && httpFixture.Quotation.Attachments.Count == 1, "multipart upload rejects multiple files without changing existing file");
 using (var approve = await client.PostAsJsonAsync(basePath + "/approve", new { userId = httpFixture.Users[1].Id }))
 {
     Check(approve.StatusCode == HttpStatusCode.OK, "admin first approval via HTTP");
@@ -166,7 +181,7 @@ using (var approve = await client.PostAsJsonAsync(basePath + "/approve", new { u
 client.DefaultRequestHeaders.Remove("Check-Role");
 client.DefaultRequestHeaders.Add("Check-Role", AppRoles.Buyer);
 using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
-    Check(upload.StatusCode == HttpStatusCode.OK && httpFixture.Quotation.Status == QuotationStatus.WaitingSecondApproval, "buyer upload during second pending approval preserves state");
+    Check(upload.StatusCode == HttpStatusCode.BadRequest && httpFixture.Quotation.Attachments.Count == 1 && httpFixture.Quotation.Status == QuotationStatus.WaitingSecondApproval, "buyer cannot add second attachment or change approval state");
 client.DefaultRequestHeaders.Remove("Check-Role");
 client.DefaultRequestHeaders.Add("Check-Role", AppRoles.Admin);
 using (var sameUser = await client.PostAsJsonAsync(basePath + "/approve", new { }))
@@ -176,7 +191,7 @@ client.DefaultRequestHeaders.Add("Check-User", httpFixture.Users[1].Id.ToString(
 using (var final = await client.PostAsJsonAsync(basePath + "/approve", new { }))
     Check(final.StatusCode == HttpStatusCode.OK && httpFixture.Orders.Single().Items.Count == 1, "second admin generates partial order via HTTP");
 using (var upload = await PostAttachment(client, basePath, httpFixture.Supplier.Id))
-    Check(upload.StatusCode == HttpStatusCode.BadRequest && httpFixture.Quotation.Attachments.Count == 2, "final approval blocks new uploads without changing existing attachments");
+    Check(upload.StatusCode == HttpStatusCode.BadRequest && httpFixture.Quotation.Attachments.Count == 1, "final approval blocks new uploads without changing existing attachments");
 foreach (var attachment in httpFixture.Quotation.Attachments)
 {
     using var downloadResponse = await client.GetAsync(basePath + $"/attachments/{attachment.Id}");
@@ -186,6 +201,8 @@ await app.StopAsync();
 Console.WriteLine("PASS: real HTTP 401/403, authorized two-step approval, identity and partial order generation");
 Console.WriteLine("PASS: attachments before/through pending approval, final upload blocking, existing downloads and unchanged approval flow/roles.");
 Console.WriteLine("All quotation regression checks passed (no real database or storage).");
+if (Environment.GetEnvironmentVariable("SGE_CHECK_DB") is { } testConnection)
+    await PostgresAttachmentChecks.Run(testConnection);
 
 static void Check(bool condition, string message)
 {
@@ -208,13 +225,16 @@ static async Task CheckAttachment(Fixture fixture, QuotationStatus expectedStatu
         "adding attachment preserves approval state and approver");
 }
 
-static async Task<HttpResponseMessage> PostAttachment(HttpClient client, string basePath, Guid supplierId)
+static async Task<HttpResponseMessage> PostAttachment(HttpClient client, string basePath, Guid supplierId, int count = 1)
 {
     using var body = new MultipartFormDataContent();
     body.Add(new StringContent(supplierId.ToString()), "supplierId");
-    var file = new ByteArrayContent("budget"u8.ToArray());
-    file.Headers.ContentType = new("application/pdf");
-    body.Add(file, "files", "budget.pdf");
+    for (var i = 0; i < count; i++)
+    {
+        var file = new ByteArrayContent("budget"u8.ToArray());
+        file.Headers.ContentType = new("application/pdf");
+        body.Add(file, "files", $"budget-{i}.pdf");
+    }
     return await client.PostAsync(basePath + "/attachments", body);
 }
 
@@ -240,11 +260,12 @@ sealed class Fixture
         Quotation.SupplierOffers.Add(new(Quotation.Id, Supplier.Id, 25m));
         RequestItems = Enumerable.Range(0, 3).Select(_ => new PurchaseRequestItem(Request.Id, Guid.NewGuid(), 2m, "UN", "preserved")).ToList();
         Items = RequestItems.Take(quotedCount).Select(x => new QuotationItem(Quotation.Id, x.Id, Supplier.Id, 50m, 100m, 2, paymentCondition: "Pix", installmentCount: 1)).ToList();
-        var quotations = Stub<IQuotationRepository>.Create((name, _) => name switch
+        var quotations = Stub<IQuotationRepository>.Create((name, args) => name switch
         {
             "GetByIdAsync" or "GetByIdWithApprovalsAsync" => Task.FromResult<Quotation?>(Quotation),
             "Update" => null,
             "AddAttachmentAsync" => Task.CompletedTask,
+            "WithAttachmentLockAsync" => ((Func<Task<QuotationDto?>>)args![1]!)(),
             "SaveChangesAsync" => Task.CompletedTask,
             _ => throw new Exception(name)
         });

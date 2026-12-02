@@ -118,6 +118,24 @@ for (const count of [3, 1]) {
     assert.equal(component.quotation().firstApprovedByUserId, 'admin-1');
   }
   component.quotation.set({ ...component.quotation(), status: QuotationStatus.WaitingApproval });
+  component.selectedBudgetFiles.set([{ name: 'one.pdf' }, { name: 'two.pdf' }]);
+  const beforeMultiple = calls.length;
+  component.uploadBudgetAttachments('supplier');
+  assert.equal(calls.length, beforeMultiple);
+  const input = { files: [{ name: 'one.pdf' }, { name: 'two.pdf' }], value: 'selected' };
+  component.onBudgetFilesSelected('supplier', { target: input });
+  assert.equal(input.value, '');
+  assert.equal(component.selectedBudgetFiles().length, 0);
+  component.quotation.set({ ...component.quotation(), attachments: [{ id: 'old', supplierId: 'another-supplier' }] });
+  assert.equal(component.canAddAttachments(), false);
+  component.selectedBudgetFiles.set([{ name: 'new.pdf' }]);
+  component.uploadBudgetAttachments('supplier');
+  assert.equal(calls.length, beforeMultiple);
+  // Historical quotations with more than one attachment remain readable and cannot grow.
+  component.quotation.set({ ...component.quotation(), attachments: [...component.quotation().attachments, { id: 'old-2', supplierId: 'supplier' }] });
+  assert.equal(component.canAddAttachments(), false);
+  assert.equal(component.attachmentsForSupplier('supplier').length, 1);
+  component.quotation.set({ ...component.quotation(), attachments: [] });
   for (const profile of [AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Finance]) {
     role = profile;
     component.quotation.set({ ...component.quotation() });

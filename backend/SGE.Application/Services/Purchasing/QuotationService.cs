@@ -67,18 +67,23 @@ public class QuotationService : IQuotationService
 
     public async Task<QuotationDto?> AddAttachmentAsync(Guid quotationId, Guid supplierId, string originalFileName, string filePath, string contentType, long fileSizeBytes, Guid uploadedByUserId)
     {
-        var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
-        if (quotation == null) return null;
-        if (!quotation.CanAddAttachments) throw new InvalidOperationException("Novos anexos so podem ser incluidos enquanto a aprovacao final da cotacao estiver pendente.");
-        var items = (await _quotationItemRepository.GetAllAsync()).Where(x => x.QuotationId == quotationId && x.SupplierId == supplierId);
-        if (!items.Any()) throw new ArgumentException("O fornecedor informado nao possui orcamento nesta cotacao.");
-        var attachment = new QuotationAttachment(quotationId, supplierId, originalFileName, filePath, contentType, fileSizeBytes, uploadedByUserId);
-        quotation.Attachments.Add(attachment);
-        await _repository.AddAttachmentAsync(attachment);
-        _logger.LogInformation("Saving quotation attachment metadata. QuotationId={QuotationId}, SupplierId={SupplierId}, AttachmentId={AttachmentId}", quotationId, supplierId, attachment.Id);
-        await _repository.SaveChangesAsync();
-        _logger.LogInformation("Quotation attachment metadata saved. QuotationId={QuotationId}, SupplierId={SupplierId}, AttachmentId={AttachmentId}", quotationId, supplierId, attachment.Id);
-        return MapToDto(quotation);
+        return await _repository.WithAttachmentLockAsync<QuotationDto?>(quotationId, async () =>
+        {
+            var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
+            if (quotation == null) return null;
+            if (!quotation.CanAddAttachments) throw new InvalidOperationException("Novos anexos so podem ser incluidos enquanto a aprovacao final da cotacao estiver pendente.");
+            if (quotation.Attachments.Any())
+                throw new InvalidOperationException("Esta cotacao ja possui um anexo. E permitido apenas um arquivo por cotacao.");
+            var items = (await _quotationItemRepository.GetAllAsync()).Where(x => x.QuotationId == quotationId && x.SupplierId == supplierId);
+            if (!items.Any()) throw new ArgumentException("O fornecedor informado nao possui orcamento nesta cotacao.");
+            var attachment = new QuotationAttachment(quotationId, supplierId, originalFileName, filePath, contentType, fileSizeBytes, uploadedByUserId);
+            quotation.Attachments.Add(attachment);
+            await _repository.AddAttachmentAsync(attachment);
+            _logger.LogInformation("Saving quotation attachment metadata. QuotationId={QuotationId}, SupplierId={SupplierId}, AttachmentId={AttachmentId}", quotationId, supplierId, attachment.Id);
+            await _repository.SaveChangesAsync();
+            _logger.LogInformation("Quotation attachment metadata saved. QuotationId={QuotationId}, SupplierId={SupplierId}, AttachmentId={AttachmentId}", quotationId, supplierId, attachment.Id);
+            return MapToDto(quotation);
+        });
     }
 
     public async Task<(string FilePath, string FileName, string ContentType)?> GetAttachmentAsync(Guid quotationId, Guid attachmentId)

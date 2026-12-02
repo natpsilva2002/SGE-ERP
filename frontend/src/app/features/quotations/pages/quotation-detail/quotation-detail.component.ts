@@ -109,6 +109,7 @@ export class QuotationDetailComponent implements OnInit {
   );
 
   readonly canAddAttachments = computed(() =>
+    !(this.quotation()?.attachments?.length) &&
     [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval]
       .includes(this.quotation()?.status as QuotationStatus) &&
     this.authService.hasRole([AppRoles.Buyer, AppRoles.Admin])
@@ -201,6 +202,12 @@ export class QuotationDetailComponent implements OnInit {
   onBudgetFilesSelected(supplierId: string, event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
+    if (!this.canAddAttachments() || files.length > 1) {
+      this.toast.error('É permitido apenas um arquivo por cotação.');
+      input.value = '';
+      this.selectedBudgetFiles.set([]);
+      return;
+    }
     if (files.some((file) => file.size === 0 || file.size > 10 * 1024 * 1024 || !['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx', '.xls', '.xlsx'].includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()))) {
       this.toast.error('Anexos devem ter extensao permitida e no maximo 10 MB cada.');
       input.value = '';
@@ -218,12 +225,15 @@ export class QuotationDetailComponent implements OnInit {
   uploadBudgetAttachments(supplierId: string): void {
     if (!this.canAddAttachments() || this.saving()) return;
     const files = this.selectedBudgetFiles();
-    if (!files.length) return;
+    if (files.length !== 1) {
+      this.toast.error('Selecione apenas um arquivo por cotação.');
+      return;
+    }
     const quotation = this.quotation();
     if (!quotation) return;
     this.saving.set(true);
     this.service.uploadQuotationAttachments(quotation.id, supplierId, files).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: (updated) => { this.quotation.set(updated); this.selectedBudgetFiles.set([]); this.selectedBudgetSupplierId.set(null); this.toast.success('Anexos adicionados.'); },
+      next: (updated) => { this.quotation.set(updated); this.selectedBudgetFiles.set([]); this.selectedBudgetSupplierId.set(null); this.toast.success('Anexo adicionado.'); },
       error: (error) => this.toast.error(getApiErrorMessage(error))
     });
   }

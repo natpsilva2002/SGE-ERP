@@ -296,14 +296,14 @@
             <button *ngIf="canManageDraft()" type="button" class="danger" (click)="deleteQuotationAttachment(attachment)">Excluir</button>
           </div>
           <div *ngIf="canAddAttachments()" class="card-actions">
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onBudgetFilesSelected(budget.supplierId, $event)">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onBudgetFilesSelected(budget.supplierId, $event)">
             <div class="selected-files" *ngIf="selectedBudgetSupplierId() === budget.supplierId && selectedBudgetFiles().length">
               <div *ngFor="let file of selectedBudgetFiles(); let fileIndex = index">
                 <span>{{ file.name }}</span>
                 <button type="button" class="secondary" (click)="removeSelectedBudgetFile(fileIndex)">Remover</button>
               </div>
             </div>
-            <button type="button" [disabled]="saving() || selectedBudgetSupplierId() !== budget.supplierId || !selectedBudgetFiles().length" (click)="uploadBudgetAttachments(budget.supplierId)">Anexar arquivos</button>
+            <button type="button" [disabled]="saving() || selectedBudgetSupplierId() !== budget.supplierId || selectedBudgetFiles().length !== 1" (click)="uploadBudgetAttachments(budget.supplierId)">Anexar arquivo</button>
           </div>
         </div>
 

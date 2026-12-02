@@ -33,7 +33,7 @@ public class QuotationController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.QuotationManagers)]
-    [RequestSizeLimit(80 * 1024 * 1024)]
+    [RequestSizeLimit(12 * 1024 * 1024)]
     [HttpPost("{id:guid}/attachments")]
     public async Task<ActionResult<QuotationDto>> UploadAttachments(Guid id, [FromForm] Guid supplierId, [FromForm] List<IFormFile> files)
     {
@@ -41,7 +41,8 @@ public class QuotationController : ControllerBase
         try
         {
             _logger.LogInformation("Quotation attachment upload received. QuotationId={QuotationId}, SupplierId={SupplierId}, FileCount={FileCount}", id, supplierId, files?.Count ?? 0);
-            if (files == null || files.Count == 0) return BadRequest(new { message = "Informe ao menos um arquivo." });
+            if (files == null || files.Count != 1 || Request.Form.Files.Count != 1)
+                return BadRequest(new { message = "Selecione apenas um arquivo por cotacao." });
             foreach (var file in files)
                 ValidateFile(file);
             _logger.LogInformation("Quotation attachment validation passed. QuotationId={QuotationId}, FileCount={FileCount}", id, files.Count);

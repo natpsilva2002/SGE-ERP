@@ -51,6 +51,18 @@ public class QuotationRepository
     public async Task AddAttachmentAsync(QuotationAttachment attachment) =>
         await _context.Set<QuotationAttachment>().AddAsync(attachment);
 
+    public async Task<T> WithAttachmentLockAsync<T>(Guid quotationId, Func<Task<T>> operation)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        // Every upload locks the same quotation before checking its attachment count.
+        // This also waits for concurrent status updates, including final approval.
+        await _dbSet.FromSqlInterpolated($"SELECT * FROM quotations WHERE \"Id\" = {quotationId} FOR UPDATE")
+            .AsNoTracking().ToListAsync();
+        var result = await operation();
+        await transaction.CommitAsync();
+        return result;
+    }
+
     public async Task AddSupplierOfferAsync(QuotationSupplierOffer supplierOffer) =>
         await _context.Set<QuotationSupplierOffer>().AddAsync(supplierOffer);
 

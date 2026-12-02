@@ -15,6 +15,8 @@ public interface IQuotationRepository : IGenericRepository<Quotation>
 
     Task AddAttachmentAsync(QuotationAttachment attachment);
 
+    Task<T> WithAttachmentLockAsync<T>(Guid quotationId, Func<Task<T>> operation);
+
     Task AddSupplierOfferAsync(QuotationSupplierOffer supplierOffer);
 
     void RemoveAttachment(QuotationAttachment attachment);
