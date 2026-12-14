@@ -28,6 +28,7 @@ export enum PaymentMethod {
 
 export interface PurchaseOrder {
   id: string;
+  isHidden: boolean;
   quotationId: string;
   supplierId: string;
   supplierName: string;

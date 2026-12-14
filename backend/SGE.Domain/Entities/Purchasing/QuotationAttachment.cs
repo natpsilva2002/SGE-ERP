@@ -14,9 +14,23 @@ public class QuotationAttachment : BaseEntity
     public long FileSizeBytes { get; private set; }
     public Guid UploadedByUserId { get; private set; }
     public DateTime UploadedAt { get; private set; }
+    public bool IsCurrent { get; private set; } = true;
+    public DateTime? ArchivedAt { get; private set; }
+    public Guid? ArchivedByUserId { get; private set; }
     public Quotation Quotation { get; private set; } = null!;
     public Supplier Supplier { get; private set; } = null!;
     public User UploadedByUser { get; private set; } = null!;
+
+    public void Archive(Guid userId)
+    {
+        IsCurrent = false;
+        ArchivedAt = DateTime.UtcNow;
+        ArchivedByUserId = userId;
+    }
+
+    public QuotationAttachment CopyTo(Guid quotationId) =>
+        new(quotationId, SupplierId, OriginalFileName, FilePath, ContentType, FileSizeBytes, UploadedByUserId)
+        { UploadedAt = UploadedAt };
 
     private QuotationAttachment() { }
 

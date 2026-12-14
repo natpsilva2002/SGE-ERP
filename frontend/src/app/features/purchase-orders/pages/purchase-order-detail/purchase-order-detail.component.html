@@ -12,6 +12,7 @@
     </div>
     <div class="page-header-actions">
       <a routerLink="/app/ordens-compra">Voltar</a>
+    <app-workflow-actions type="ordens-compra" [recordId]="order.id" [hidden]="order.isHidden" (visibilityChanged)="setVisibility($event)" [canRemove]="!order.sentAt && (order.status === 1 || order.status === 2 || order.status === 8 || order.status === 9)" [canReturn]="!order.sentAt && (order.status === 1 || order.status === 2 || order.status === 8 || order.status === 9)"></app-workflow-actions>
 
       <section class="actions-card header-actions" *ngIf="canMarkAsSent(order) || canDownloadPdf(order) || canReceive(order) || canApprovePayment(order) || canRegisterPayment(order)">
         <button *ngIf="canFirstApprove(order)" type="button" [disabled]="saving()" (click)="approve(order, 1)">

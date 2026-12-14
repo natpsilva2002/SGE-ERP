@@ -244,29 +244,6 @@ public class PurchaseRequestController : ControllerBase
         }
     }
 
-    // DELETE: api/PurchaseRequest/{id}
-    [Authorize(Roles = AppRoles.PurchaseRequestCreators)]
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        try
-        {
-            var deleted = await _service.DeleteAsync(id);
-
-            if (!deleted)
-                return NotFound();
-
-            return NoContent();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new
-            {
-                message = ex.Message
-            });
-        }
-    }
-
     private bool CanManageRequestType(PurchaseRequestType type)
     {
         return type switch

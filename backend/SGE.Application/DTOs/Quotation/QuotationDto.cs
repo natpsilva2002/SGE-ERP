@@ -5,6 +5,7 @@ namespace SGE.Application.DTOs.Quotation;
 public class QuotationDto
 {
     public Guid Id { get; set; }
+    public bool IsHidden { get; set; }
 
     public Guid PurchaseRequestId { get; set; }
 

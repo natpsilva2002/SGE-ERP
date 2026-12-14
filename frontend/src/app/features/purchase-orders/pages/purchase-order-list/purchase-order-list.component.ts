@@ -1,3 +1,7 @@
+import { AppRoles } from '../../../../core/auth/app-roles';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { matchesDateRange, recentPeriod, periodBoundary } from '../../../../shared/workflow/list-period';
+import { DeletedRecordsComponent } from '../../../../shared/workflow/deleted-records.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -22,17 +26,23 @@ type ReceivingTab = 'all' | 'approval' | 'pending' | 'completed';
 @Component({
   selector: 'app-purchase-order-list',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [DeletedRecordsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './purchase-order-list.component.html',
   styleUrl: './purchase-order-list.component.css'
 })
 export class PurchaseOrderListComponent implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly service = inject(PurchaseOrderService);
+
+  readonly canViewDeleted = this.authService.hasRole([AppRoles.Admin]);
+  readonly view = signal<'main' | 'hidden' | 'deleted'>('main');
+  readonly periods = [7, 15, 30];
+  private readonly defaultPeriod = recentPeriod(30);
 
   readonly searchControl = new FormControl('', { nonNullable: true });
   readonly statusControl = new FormControl<number | 'all'>('all', { nonNullable: true });
-  readonly startDateControl = new FormControl('', { nonNullable: true });
-  readonly endDateControl = new FormControl('', { nonNullable: true });
+  readonly startDateControl = new FormControl(this.defaultPeriod.start, { nonNullable: true });
+  readonly endDateControl = new FormControl(this.defaultPeriod.end, { nonNullable: true });
   readonly statusOptions = purchaseOrderStatusOptions;
 
   readonly loading = signal(false);
@@ -41,26 +51,29 @@ export class PurchaseOrderListComponent implements OnInit {
   readonly purchaseOrders = signal<PurchaseOrder[]>([]);
   readonly receivingTab = signal<ReceivingTab>('all');
 
-  readonly allCount = computed(() => this.purchaseOrders().length);
+  readonly ordersInView = computed(() =>
+    this.purchaseOrders().filter(order => Boolean(order.isHidden) === (this.view() === 'hidden')));
+
+  readonly allCount = computed(() => this.ordersInView().length);
   readonly awaitingApprovalCount = computed(() =>
-    this.purchaseOrders().filter((order) => this.isAwaitingApproval(order)).length);
+    this.ordersInView().filter((order) => this.isAwaitingApproval(order)).length);
   readonly pendingReceivingCount = computed(() =>
-    this.purchaseOrders().filter((order) => this.isAwaitingReceiving(order)).length);
+    this.ordersInView().filter((order) => this.isAwaitingReceiving(order)).length);
   readonly completedReceivingCount = computed(() =>
-    this.purchaseOrders().filter((order) => this.isReceivingCompleted(order)).length);
+    this.ordersInView().filter((order) => this.isReceivingCompleted(order)).length);
 
   readonly filteredOrders = computed(() => {
     const search = this.searchControl.value.trim().toLowerCase();
     const status = this.statusControl.value;
     const receivingTab = this.receivingTab();
 
-    return this.purchaseOrders().filter((order) => {
+    return this.ordersInView().filter((order) => {
       const matchesSearch = !search ||
         order.number.toLowerCase().includes(search) ||
         (order.supplierName ?? '').toLowerCase().includes(search) ||
         (order.workName ?? '').toLowerCase().includes(search);
       const matchesStatus = status === 'all' || order.status === status;
-      const matchesDate = this.matchesDateRange(
+      const matchesDate = matchesDateRange(
         order.issueDate,
         this.startDateControl.value,
         this.endDateControl.value);
@@ -72,6 +85,17 @@ export class PurchaseOrderListComponent implements OnInit {
       return matchesSearch && matchesStatus && matchesDate && matchesReceivingTab;
     });
   });
+
+  setPeriod(days: number): void {
+    const period = recentPeriod(days);
+    this.startDateControl.setValue(period.start);
+    this.endDateControl.setValue(period.end);
+  }
+
+  isPeriod(days: number): boolean {
+    const period = recentPeriod(days);
+    return this.startDateControl.value === period.start && this.endDateControl.value === period.end;
+  }
 
   ngOnInit(): void {
     this.load();
@@ -127,8 +151,9 @@ export class PurchaseOrderListComponent implements OnInit {
     this.service.export({
       search: this.searchControl.value,
       status: this.statusControl.value,
-      startDate: this.startDateControl.value,
-      endDate: this.endDateControl.value,
+      startDate: periodBoundary(this.startDateControl.value),
+      endDate: periodBoundary(this.endDateControl.value, true),
+      hidden: this.view() === 'hidden',
       receivingTab: this.receivingTab()
     }).pipe(finalize(() => this.exporting.set(false))).subscribe({
       next: (file) => this.downloadFile(file, 'ordens-de-compra.xlsx'),
@@ -140,31 +165,6 @@ export class PurchaseOrderListComponent implements OnInit {
     return formatCurrency(value);
   }
 
-  private matchesDateRange(value: string, start: string, end: string): boolean {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return true;
-    }
-
-    if (start) {
-      const startDate = new Date(`${start}T00:00:00`);
-
-      if (date < startDate) {
-        return false;
-      }
-    }
-
-    if (end) {
-      const endDate = new Date(`${end}T23:59:59.999`);
-
-      if (date > endDate) {
-        return false;
-      }
-    }
-
-    return true;
-  }
 
   private isReceivingCompleted(order: PurchaseOrder): boolean {
     if (order.status === PurchaseOrderStatus.Received ||

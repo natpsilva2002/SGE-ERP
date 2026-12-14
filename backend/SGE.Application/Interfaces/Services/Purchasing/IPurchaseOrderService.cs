@@ -22,5 +22,4 @@ public interface IPurchaseOrderService
 
     Task<PurchaseOrderDto?> MarkAsSentAsync(Guid id, Guid userId);
 
-    Task<bool> DeleteAsync(Guid id);
 }

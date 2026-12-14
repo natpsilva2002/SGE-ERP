@@ -1,3 +1,6 @@
+import { DeletedRecordsComponent } from '../../shared/workflow/deleted-records.component';
+import { ConfirmService } from '../../shared/feedback/confirm.service';
+import { take } from 'rxjs';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -26,7 +29,7 @@ type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
 
 @Component({
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule],
+  imports: [DeletedRecordsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule],
   template: `
     <section class="page-header">
       <div>
@@ -244,10 +247,17 @@ type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
     <section class="panel" *ngIf="!loading() && activeTab() === 'works'">
       <div class="section-title">
         <div><h2>Obras cadastradas</h2><p>Use a obra existente para vincular solicitações e contratos.</p></div>
-        <button type="button" (click)="startNewWork()">+ Adicionar obra</button>
+        <button *ngIf="isAdmin() && !showDeletedWorks()" type="button" (click)="startNewWork()">+ Adicionar obra</button>
       </div>
+      <nav *ngIf="isAdmin()" class="workflow-list-tabs" aria-label="Exibição das obras">
+        <button type="button" [attr.aria-pressed]="!showDeletedWorks()" (click)="showDeletedWorks.set(false)">Principal</button>
+        <button type="button" [attr.aria-pressed]="showDeletedWorks()" (click)="showDeletedWorks.set(true)">Excluídas</button>
+      </nav>
+      @if (showDeletedWorks()) {
+        <app-deleted-records type="obras"></app-deleted-records>
+      } @else {
       <label class="search"><span>Buscar obra</span><input type="search" [value]="workSearch()" (input)="workSearch.set($any($event.target).value)" placeholder="Código ou nome..."></label>
-      <form class="editor work-editor" *ngIf="showWorkForm()" [formGroup]="workForm" (ngSubmit)="saveWork()">
+      <form class="editor work-editor" *ngIf="isAdmin() && showWorkForm()" [formGroup]="workForm" (ngSubmit)="saveWork()">
         <label><span>Código</span><input type="text" formControlName="code"></label>
         <label><span>Nome</span><input type="text" formControlName="name"></label>
         <label><span>Data de início</span><input type="date" formControlName="startDate"></label>
@@ -255,9 +265,10 @@ type RegistrationTab = 'materials' | 'suppliers' | 'works' | 'users' | 'units';
         <label class="checkbox"><input type="checkbox" formControlName="isActive"><span>Ativa</span></label>
         <div class="form-actions"><button type="submit" [disabled]="workForm.invalid || saving()">{{ editingWorkId() ? 'Salvar obra' : 'Cadastrar obra' }}</button><button type="button" class="secondary" (click)="cancelWorkEdit()">Cancelar</button></div>
       </form>
-      <div class="table-wrap desktop-list" *ngIf="filteredWorks().length > 0; else noWorks"><table><thead><tr><th>Código</th><th>Obra</th><th>Início</th><th>Status</th><th>Ações</th></tr></thead><tbody><tr *ngFor="let work of filteredWorks()"><td>{{ work.code }}</td><td>{{ work.name }}</td><td>{{ work.startDate | date:'dd/MM/yyyy' }}</td><td><span class="badge" [class.inactive]="!work.isActive">{{ work.isActive ? 'Ativa' : 'Inativa' }}</span></td><td><button type="button" class="secondary" (click)="editWork(work)">Editar</button><button *ngIf="work.isActive" type="button" class="danger-button" (click)="deactivateWork(work)">Inativar</button></td></tr></tbody></table></div>
-      <div class="mobile-list" *ngIf="filteredWorks().length > 0"><article class="list-card" *ngFor="let work of filteredWorks()"><strong>{{ work.code }} — {{ work.name }}</strong><span class="badge" [class.inactive]="!work.isActive">{{ work.isActive ? 'Ativa' : 'Inativa' }}</span><button type="button" class="secondary" (click)="editWork(work)">Editar</button></article></div>
+      <div class="table-wrap desktop-list" *ngIf="filteredWorks().length > 0; else noWorks"><table><thead><tr><th>Código</th><th>Obra</th><th>Início</th><th>Status</th><th>Ações</th></tr></thead><tbody><tr *ngFor="let work of filteredWorks()"><td>{{ work.code }}</td><td>{{ work.name }}</td><td>{{ work.startDate | date:'dd/MM/yyyy' }}</td><td><span class="badge" [class.inactive]="!work.isActive">{{ work.isActive ? 'Ativa' : 'Inativa' }}</span></td><td><ng-container *ngIf="isAdmin()"><button type="button" class="secondary" (click)="editWork(work)">Editar</button><button type="button" class="secondary" (click)="toggleWorkActive(work)">{{ work.isActive ? 'Inativar' : 'Reativar' }}</button><button type="button" class="danger-button" (click)="deleteWork(work)">Excluir</button></ng-container></td></tr></tbody></table></div>
+      <div class="mobile-list" *ngIf="filteredWorks().length > 0"><article class="list-card" *ngFor="let work of filteredWorks()"><strong>{{ work.code }} — {{ work.name }}</strong><span class="badge" [class.inactive]="!work.isActive">{{ work.isActive ? 'Ativa' : 'Inativa' }}</span><ng-container *ngIf="isAdmin()"><button type="button" class="secondary" (click)="editWork(work)">Editar</button><button type="button" class="secondary" (click)="toggleWorkActive(work)">{{ work.isActive ? 'Inativar' : 'Reativar' }}</button><button type="button" class="danger-button" (click)="deleteWork(work)">Excluir</button></ng-container></article></div>
       <ng-template #noWorks><div class="state">Nenhuma obra encontrada.</div></ng-template>
+      }
     </section>
 
     <section class="panel" *ngIf="!loading() && activeTab() === 'users'">
@@ -566,6 +577,8 @@ export class RegistrationsPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
+  readonly showDeletedWorks = signal(false);
   private readonly authService = inject(AuthService);
   private readonly administrationService = inject(AdministrationService);
   private readonly unitService = inject(UnitOfMeasureService);
@@ -938,6 +951,7 @@ export class RegistrationsPageComponent implements OnInit {
           code: value.code,
           name: value.name,
           description: value.description || null,
+          startDate: value.startDate,
           isActive: value.isActive
         })
       : this.http.post<Work>(`${this.apiUrl}/Work`, {
@@ -960,15 +974,39 @@ export class RegistrationsPageComponent implements OnInit {
     });
   }
 
-  deactivateWork(work: Work): void {
-    this.http.delete<void>(`${this.apiUrl}/Work/${work.id}`).subscribe({
-      next: () => {
-        this.works.update((items) => items.map((item) => item.id === work.id ? { ...item, isActive: false } : item));
-        this.toast.success('Obra inativada.');
+  toggleWorkActive(work: Work): void {
+    this.http.put<Work>(`${this.apiUrl}/Work/${work.id}`, {
+      code: work.code,
+      name: work.name,
+      description: work.description,
+      isActive: !work.isActive
+    }).subscribe({
+      next: updated => {
+        this.works.update(items => items.map(item => item.id === updated.id ? updated : item));
+        this.toast.success(updated.isActive ? 'Obra reativada.' : 'Obra inativada.');
       },
-      error: (error) => this.toast.error(getApiErrorMessage(error))
+      error: error => this.toast.error(getApiErrorMessage(error))
     });
   }
+
+  deleteWork(work: Work): void {
+    this.confirm.confirm({
+      title: 'Excluir obra',
+      message: 'Deseja excluir esta obra? Ela ficará indisponível para novas solicitações e continuará no histórico.',
+      confirmLabel: 'Excluir'
+    }).pipe(take(1)).subscribe(confirmed => {
+      if (!confirmed) return;
+      this.http.delete<void>(`${this.apiUrl}/Work/${work.id}`).subscribe({
+        next: () => {
+          this.works.update(items => items.filter(item => item.id !== work.id));
+          if (this.editingWorkId() === work.id) this.cancelWorkEdit();
+          this.toast.success('Obra excluída.');
+        },
+        error: error => this.toast.error(getApiErrorMessage(error))
+      });
+    });
+  }
+
 
   startNewUser(): void {
     this.editingUserId.set(null);

@@ -111,9 +111,10 @@ export class QuotationService {
     return this.http.get<Supplier[]>(`${this.apiUrl}/Supplier`);
   }
 
-  uploadQuotationAttachments(quotationId: string, supplierId: string, files: File[]): Observable<Quotation> {
+  uploadQuotationAttachments(quotationId: string, supplierId: string, files: File[], replaceAttachmentId?: string): Observable<Quotation> {
     const formData = new FormData();
     formData.append('supplierId', supplierId);
+    if (replaceAttachmentId) formData.append('replaceAttachmentId', replaceAttachmentId);
     files.forEach((file) => formData.append('files', file));
     return this.http.post<Quotation>(`${this.apiUrl}/Quotation/${quotationId}/attachments`, formData);
   }

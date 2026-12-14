@@ -8,6 +8,7 @@ public class Quotation : BaseSoftDeleteEntity
 {
     public Guid PurchaseRequestId { get; private set; }
 
+    public bool IsHidden { get; set; }
     public string Number { get; private set; } = string.Empty;
 
     public DateTime QuotationDate { get; private set; }
@@ -26,6 +27,7 @@ public class Quotation : BaseSoftDeleteEntity
 
     public PurchaseRequest PurchaseRequest { get; private set; } = null!;
 
+    public User? CreatedByUser { get; private set; }
     public User? FirstApprovedByUser { get; private set; }
 
     public User? SecondApprovedByUser { get; private set; }

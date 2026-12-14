@@ -15,7 +15,6 @@ public interface IPurchaseRequestService
         Guid id,
         UpdatePurchaseRequestDto dto);
 
-    Task<bool> DeleteAsync(Guid id);
     Task<PurchaseRequestDto?> CancelAsync(Guid id);
 
     Task<PurchaseRequestDto?> SendToApprovalAsync(Guid id);

@@ -157,6 +157,9 @@ foreach (var role in new[] { "", AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Fi
         using var response = await client.SendAsync(new HttpRequestMessage(method, basePath + path) { Content = JsonContent.Create(new { }) });
         Check(response.StatusCode == (role == "" ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden), $"HTTP authorization: {role} {path}");
     }
+    using var forbiddenDelete = await client.DeleteAsync($"/api/Workflow/cotacoes/{httpFixture.Quotation.Id}");
+    Check(forbiddenDelete.StatusCode == (role == "" ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden),
+        "Workflow deletion is restricted to administrators.");
     if (role != AppRoles.Buyer)
     {
         using var forbiddenUpload = await PostAttachment(client, basePath, httpFixture.Supplier.Id);

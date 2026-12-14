@@ -20,7 +20,8 @@ public class ServiceOrderConfiguration : IEntityTypeConfiguration<ServiceOrder>
             .IsUnique();
 
         builder.HasIndex(x => x.PurchaseRequestId)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("\"IsDeleted\" = FALSE");
 
         builder.Property(x => x.ServiceDescription)
             .HasMaxLength(500)

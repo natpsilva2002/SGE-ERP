@@ -4,6 +4,9 @@
     <h1>{{ request()?.number || 'Detalhes' }}</h1>
   </div>
   <a routerLink="/app/solicitacoes">Voltar</a>
+  @if (request(); as workflowRecord) {
+    <app-workflow-actions type="solicitacoes" [recordId]="workflowRecord.id" [canRemove]="!hasLinkedQuotations() && !serviceOrder()" [canReturn]="!hasLinkedQuotations() && !serviceOrder() && workflowRecord.status !== 7 && workflowRecord.status !== 8"></app-workflow-actions>
+  }
 </section>
 
 <div *ngIf="loading()" class="state">Carregando solicitacao...</div>
@@ -245,7 +248,6 @@
     <button *ngIf="canApproveCurrent()" type="button" class="danger" (click)="reject()">Rejeitar</button>
     <button *ngIf="isService(current) && canEditCurrent() && !editingRequest()" type="button" class="secondary" [disabled]="saving()" (click)="startRequestEdit()">Editar</button>
     <button *ngIf="canCancelCurrent()" type="button" class="danger" (click)="cancelRequest()">Cancelar</button>
-    <button *ngIf="canDeleteCurrent()" type="button" class="danger" (click)="deleteRequest()">Excluir</button>
     <button *ngIf="canSubmitForApprovalCurrent()" type="button" (click)="submitForApproval()">Enviar solicitacao</button>
     <a *ngIf="canCreateServiceOrderCurrent()" [routerLink]="['/app/ordens-servico/nova']" [queryParams]="{ purchaseRequestId: current.id }">Gerar Ordem de Servico</a>
     <a *ngIf="isService(current) && serviceOrder() as currentServiceOrder" [routerLink]="['/app/ordens-servico', currentServiceOrder.id]">Abrir Ordem de Servico</a>

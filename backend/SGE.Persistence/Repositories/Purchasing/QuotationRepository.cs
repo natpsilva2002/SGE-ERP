@@ -19,6 +19,7 @@ public class QuotationRepository
         return await _dbSet
             .Include(x => x.PurchaseRequest)
                 .ThenInclude(x => x.RequestedByUser)
+            .Include(x => x.CreatedByUser)
             .Include(x => x.FirstApprovedByUser)
             .Include(x => x.SecondApprovedByUser)
             .Include(x => x.Attachments)
@@ -31,6 +32,7 @@ public class QuotationRepository
         return await _dbSet
             .Include(x => x.PurchaseRequest)
                 .ThenInclude(x => x.RequestedByUser)
+            .Include(x => x.CreatedByUser)
             .Include(x => x.FirstApprovedByUser)
             .Include(x => x.SecondApprovedByUser)
             .Include(x => x.Attachments)
@@ -40,7 +42,7 @@ public class QuotationRepository
 
     public async Task<bool> ExistsByNumberAsync(string number)
     {
-        return await _dbSet.AnyAsync(x => x.Number == number);
+        return await _dbSet.IgnoreQueryFilters().AnyAsync(x => x.Number == number);
     }
 
     public async Task<bool> ExistsForPurchaseRequestAsync(Guid purchaseRequestId)

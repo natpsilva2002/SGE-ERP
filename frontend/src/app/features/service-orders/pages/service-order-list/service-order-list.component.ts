@@ -1,3 +1,5 @@
+import { matchesDateRange, recentPeriod, periodBoundary } from '../../../../shared/workflow/list-period';
+import { DeletedRecordsComponent } from '../../../../shared/workflow/deleted-records.component';
 import { NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -18,7 +20,7 @@ import { finalize } from 'rxjs';
 @Component({
   selector: 'app-service-order-list',
   standalone: true,
-  imports: [NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [DeletedRecordsComponent, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './service-order-list.component.html',
   styleUrl: './service-order-list.component.css'
 })
@@ -26,7 +28,14 @@ export class ServiceOrderListComponent implements OnInit {
   private readonly service = inject(ServiceOrderService);
   private readonly authService = inject(AuthService);
 
+  readonly canViewDeleted = this.authService.hasRole([AppRoles.Admin]);
+  readonly view = signal<'main' | 'deleted'>('main');
+  readonly periods = [7, 15, 30];
+  private readonly defaultPeriod = recentPeriod(30);
+
   readonly searchControl = new FormControl('', { nonNullable: true });
+  readonly startDateControl = new FormControl(this.defaultPeriod.start, { nonNullable: true });
+  readonly endDateControl = new FormControl(this.defaultPeriod.end, { nonNullable: true });
   readonly loading = signal(false);
   readonly exporting = signal(false);
   readonly error = signal('');
@@ -41,11 +50,25 @@ export class ServiceOrderListComponent implements OnInit {
       order.number.toLowerCase().includes(search) ||
       order.serviceDescription.toLowerCase().includes(search) ||
       order.supplierName.toLowerCase().includes(search))
-      .filter((order) => status === null || order.executionStatus === status);
+      .filter((order) => (status === null || order.executionStatus === status) &&
+        matchesDateRange(order.createdAt, this.startDateControl.value, this.endDateControl.value));
   });
+
+  setPeriod(days: number): void {
+    const period = recentPeriod(days);
+    this.startDateControl.setValue(period.start);
+    this.endDateControl.setValue(period.end);
+  }
+
+  isPeriod(days: number): boolean {
+    const period = recentPeriod(days);
+    return this.startDateControl.value === period.start && this.endDateControl.value === period.end;
+  }
 
   ngOnInit(): void {
     this.load();
+    this.startDateControl.valueChanges.subscribe(() => this.serviceOrders.update(orders => [...orders]));
+    this.endDateControl.valueChanges.subscribe(() => this.serviceOrders.update(orders => [...orders]));
     this.searchControl.valueChanges.subscribe(() =>
       this.serviceOrders.update((orders) => [...orders]));
   }
@@ -70,7 +93,8 @@ export class ServiceOrderListComponent implements OnInit {
     if (this.exporting()) return;
 
     this.exporting.set(true);
-    this.service.export(this.searchControl.value, this.selectedStatus())
+    this.service.export(this.searchControl.value, this.selectedStatus(),
+      periodBoundary(this.startDateControl.value), periodBoundary(this.endDateControl.value, true))
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
         next: (file) => this.downloadFile(file, 'ordens-de-servico.xlsx'),

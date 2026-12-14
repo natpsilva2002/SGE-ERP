@@ -8,6 +8,9 @@
   </div>
   <div class="page-header-actions">
     <a routerLink="/app/ordens-servico">Voltar</a>
+  @if (serviceOrder(); as workflowRecord) {
+    <app-workflow-actions type="ordens-servico" [recordId]="workflowRecord.id" [canRemove]="workflowRecord.executionStatus === 1" [canReturn]="workflowRecord.executionStatus === 1"></app-workflow-actions>
+  }
     <section class="header-actions" *ngIf="serviceOrder() as order">
       <button type="button" class="secondary" [disabled]="downloadingPdf()" (click)="downloadPdf(order)">
         {{ downloadingPdf() ? 'Gerando PDF...' : 'Baixar Ordem de Serviço' }}

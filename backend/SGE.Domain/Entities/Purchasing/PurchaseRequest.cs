@@ -96,6 +96,27 @@ public class PurchaseRequest : BaseSoftDeleteEntity
         Status = PurchaseRequestStatus.WaitingQuotation;
     }
 
+    public PurchaseRequest CopyToDraft(string number) => new()
+    {
+        CompanyId = CompanyId,
+        WorkId = WorkId,
+        RequestedByUserId = RequestedByUserId,
+        CreatedBy = CreatedBy,
+        Number = number,
+        Description = Description,
+        Type = Type,
+        ServiceSpecification = ServiceSpecification,
+        ServiceQuantity = ServiceQuantity,
+        ServiceUnit = ServiceUnit,
+        ServiceUnitOfMeasureId = ServiceUnitOfMeasureId,
+        Status = PurchaseRequestStatus.Draft
+    };
+
+    public void ReturnToQuotation()
+    {
+        Status = PurchaseRequestStatus.QuotationInProgress;
+    }
+
     public void MarkQuotationInProgress()
     {
         if (Type != PurchaseRequestType.Material)

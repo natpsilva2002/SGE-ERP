@@ -1,3 +1,4 @@
+import { WorkflowActionsComponent } from '../../../../shared/workflow/workflow-actions.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -40,7 +41,7 @@ type ReceiptItemFormGroup = FormGroup<{
 @Component({
   selector: 'app-purchase-order-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [WorkflowActionsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './purchase-order-detail.component.html',
   styleUrl: './purchase-order-detail.component.css'
 })
@@ -93,6 +94,10 @@ export class PurchaseOrderDetailComponent implements OnInit {
     invoiceNumber: new FormControl('', { nonNullable: true }),
     items: new FormArray<ReceiptItemFormGroup>([])
   });
+
+  setVisibility(isHidden: boolean): void {
+    this.purchaseOrder.update(order => order ? { ...order, isHidden } : order);
+  }
 
   ngOnInit(): void {
     this.load();

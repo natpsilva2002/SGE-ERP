@@ -1,3 +1,4 @@
+import { WorkflowActionsComponent } from '../../../../shared/workflow/workflow-actions.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -62,7 +63,7 @@ interface BudgetDraft {
 @Component({
   selector: 'app-quotation-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, RouterLink, SearchSelectComponent],
+  imports: [WorkflowActionsComponent, DatePipe, NgFor, NgIf, RouterLink, SearchSelectComponent],
   templateUrl: './quotation-detail.component.html',
   styleUrl: './quotation-detail.component.css'
 })
@@ -109,7 +110,6 @@ export class QuotationDetailComponent implements OnInit {
   );
 
   readonly canAddAttachments = computed(() =>
-    !(this.quotation()?.attachments?.length) &&
     [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval]
       .includes(this.quotation()?.status as QuotationStatus) &&
     this.authService.hasRole([AppRoles.Buyer, AppRoles.Admin])
@@ -203,7 +203,7 @@ export class QuotationDetailComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     if (!this.canAddAttachments() || files.length > 1) {
-      this.toast.error('É permitido apenas um arquivo por cotação.');
+      this.toast.error('É permitido apenas um arquivo por fornecedor.');
       input.value = '';
       this.selectedBudgetFiles.set([]);
       return;
@@ -222,20 +222,40 @@ export class QuotationDetailComponent implements OnInit {
     this.selectedBudgetFiles.update((files) => files.filter((_, fileIndex) => fileIndex !== index));
   }
 
+  currentBudgetAttachment(supplierId: string): QuotationAttachment | undefined {
+    return this.attachmentsForSupplier(supplierId).find(attachment => attachment.isCurrent);
+  }
+
   uploadBudgetAttachments(supplierId: string): void {
-    if (!this.canAddAttachments() || this.saving()) return;
+    if (!this.canAddAttachments() || this.saving() || this.selectedBudgetSupplierId() !== supplierId) return;
     const files = this.selectedBudgetFiles();
-    if (files.length !== 1) {
-      this.toast.error('Selecione apenas um arquivo por cotação.');
-      return;
-    }
     const quotation = this.quotation();
-    if (!quotation) return;
-    this.saving.set(true);
-    this.service.uploadQuotationAttachments(quotation.id, supplierId, files).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: (updated) => { this.quotation.set(updated); this.selectedBudgetFiles.set([]); this.selectedBudgetSupplierId.set(null); this.toast.success('Anexo adicionado.'); },
-      error: (error) => this.toast.error(getApiErrorMessage(error))
-    });
+    if (!quotation || files.length !== 1) return;
+
+    const current = this.currentBudgetAttachment(supplierId);
+    const upload = () => {
+      if (this.saving()) return;
+      this.saving.set(true);
+      this.service.uploadQuotationAttachments(quotation.id, supplierId, files, current?.id)
+        .pipe(finalize(() => this.saving.set(false))).subscribe({
+          next: updated => {
+            this.quotation.set(updated);
+            this.selectedBudgetFiles.set([]);
+            this.selectedBudgetSupplierId.set(null);
+            this.toast.success(current ? 'Anexo substituído.' : 'Anexo adicionado.');
+          },
+          error: error => this.toast.error(getApiErrorMessage(error))
+        });
+    };
+    if (current) {
+      this.confirm.confirm({
+        title: 'Substituir anexo',
+        message: 'Substituir o orçamento deste fornecedor? O arquivo anterior ficará no histórico.',
+        confirmLabel: 'Substituir'
+      }).pipe(take(1)).subscribe(confirmed => { if (confirmed) upload(); });
+    } else {
+      upload();
+    }
   }
 
   downloadQuotationAttachment(attachment: QuotationAttachment): void {
@@ -247,13 +267,17 @@ export class QuotationDetailComponent implements OnInit {
   deleteQuotationAttachment(attachment: QuotationAttachment): void {
     const quotation = this.quotation();
     if (!quotation) return;
-    this.confirm.confirm({ title: 'Excluir anexo', message: `Excluir ${attachment.originalFileName}?`, confirmLabel: 'Excluir' }).pipe(take(1)).subscribe((confirmed) => {
+    this.confirm.confirm({ title: 'Remover anexo vigente', message: 'O arquivo continuará disponível no histórico.', confirmLabel: 'Remover' }).pipe(take(1)).subscribe((confirmed) => {
       if (!confirmed) return;
       this.service.deleteQuotationAttachment(quotation.id, attachment.id).subscribe({ next: () => this.load(), error: (error) => this.toast.error(getApiErrorMessage(error)) });
     });
   }
 
   private downloadBlob(blob: Blob, fileName: string): void { const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = fileName; anchor.click(); URL.revokeObjectURL(url); }
+
+  setVisibility(isHidden: boolean): void {
+    this.quotation.update(order => order ? { ...order, isHidden } : order);
+  }
 
   ngOnInit(): void {
     this.load();

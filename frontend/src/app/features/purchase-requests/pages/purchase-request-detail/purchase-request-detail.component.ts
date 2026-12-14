@@ -1,3 +1,4 @@
+import { WorkflowActionsComponent } from '../../../../shared/workflow/workflow-actions.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -37,7 +38,7 @@ import { UnitOfMeasureService } from '../../../../shared/services/unit-of-measur
 @Component({
   selector: 'app-purchase-request-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink, SearchSelectComponent],
+  imports: [WorkflowActionsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink, SearchSelectComponent],
   templateUrl: './purchase-request-detail.component.html',
   styleUrl: './purchase-request-detail.component.css'
 })
@@ -97,14 +98,6 @@ export class PurchaseRequestDetailComponent implements OnInit {
     this.request()?.type === PurchaseRequestType.Service &&
     this.request()?.status === PurchaseRequestStatus.WaitingApproval &&
     this.authService.hasRole([AppRoles.Admin])
-  );
-
-  readonly canDeleteCurrent = computed(() =>
-    (this.request()?.status === PurchaseRequestStatus.Draft ||
-      (this.request()?.type === PurchaseRequestType.Material &&
-        this.request()?.status === PurchaseRequestStatus.WaitingQuotation)) &&
-      !this.hasLinkedQuotations() &&
-      this.canManageCurrentType()
   );
 
   readonly canCancelCurrent = computed(() =>
@@ -404,30 +397,6 @@ export class PurchaseRequestDetailComponent implements OnInit {
       if (confirmed) {
         this.service.reject(request.id, { observation: 'Rejeitado pelo frontend.' }).subscribe({
           next: (updated) => this.updateRequest(updated, 'Solicitacao rejeitada.'),
-          error: (error) => this.toast.error(getApiErrorMessage(error))
-        });
-      }
-    });
-  }
-
-  deleteRequest(): void {
-    const request = this.request();
-
-    if (!request) {
-      return;
-    }
-
-    this.confirm.confirm({
-      title: 'Excluir solicitacao',
-      message: `Excluir a solicitacao ${request.number}?`,
-      confirmLabel: 'Excluir'
-    }).pipe(take(1)).subscribe((confirmed) => {
-      if (confirmed) {
-        this.service.delete(request.id).subscribe({
-          next: () => {
-            this.toast.success('Solicitacao excluida.');
-            void this.router.navigate(['/app/solicitacoes']);
-          },
           error: (error) => this.toast.error(getApiErrorMessage(error))
         });
       }

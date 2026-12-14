@@ -18,14 +18,14 @@ public class WorkService : IWorkService
     {
         var works = await _repository.GetAllAsync();
 
-        return works.OrderByDescending(x => x.CreatedAt).Select(MapToDto);
+        return works.Where(x => !x.IsDeleted).OrderByDescending(x => x.CreatedAt).Select(MapToDto);
     }
 
     public async Task<WorkDto?> GetByIdAsync(Guid id)
     {
         var work = await _repository.GetByIdAsync(id);
 
-        if (work == null)
+        if (work == null || work.IsDeleted)
             return null;
 
         return MapToDto(work);
@@ -56,13 +56,14 @@ public class WorkService : IWorkService
     {
         var work = await _repository.GetByIdAsync(id);
 
-        if (work == null)
+        if (work == null || work.IsDeleted)
             return null;
 
         work.Update(
             dto.Code,
             dto.Name,
-            dto.Description);
+            dto.Description,
+            dto.StartDate is DateTime startDate ? DateTime.SpecifyKind(startDate.Date, DateTimeKind.Utc) : null);
 
         if (dto.IsActive.HasValue)
             work.SetActive(dto.IsActive.Value);
@@ -71,20 +72,6 @@ public class WorkService : IWorkService
         await _repository.SaveChangesAsync();
 
         return MapToDto(work);
-    }
-
-    public async Task<bool> DeleteAsync(Guid id)
-    {
-        var work = await _repository.GetByIdAsync(id);
-
-        if (work == null)
-            return false;
-
-        work.Deactivate();
-        _repository.Update(work);
-        await _repository.SaveChangesAsync();
-
-        return true;
     }
 
     private static WorkDto MapToDto(Work work)

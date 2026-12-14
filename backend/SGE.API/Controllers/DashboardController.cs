@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SGE.Application.DTOs.Dashboard;
+using SGE.Application.Interfaces.Repositories.Purchasing;
 using SGE.Application.Interfaces.Repositories.Dashboard;
 using SGE.Application.Interfaces.Services.Authentication;
 
@@ -16,12 +17,22 @@ public class DashboardController : ControllerBase
 
     public DashboardController(
         IDashboardRepository repository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IWorkflowRepository workflow)
     {
         _repository = repository;
         _currentUserService = currentUserService;
+        _workflow = workflow;
     }
 
+    private readonly IWorkflowRepository _workflow;
+
     [HttpGet]
-    public Task<DashboardDto> Get() => _repository.GetAsync(_currentUserService.Role);
+    public async Task<DashboardDto> Get(CancellationToken cancellationToken)
+    {
+        var summary = await _repository.GetAsync(_currentUserService.Role);
+        var returned = await _workflow.GetReturnsAsync(_currentUserService.UserId, cancellationToken);
+        summary.Pending = returned.Concat(summary.Pending).ToArray();
+        return summary;
+    }
 }

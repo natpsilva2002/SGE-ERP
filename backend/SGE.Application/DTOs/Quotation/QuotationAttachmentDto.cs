@@ -10,4 +10,6 @@ public class QuotationAttachmentDto
     public long FileSizeBytes { get; set; }
     public Guid UploadedByUserId { get; set; }
     public DateTime UploadedAt { get; set; }
+    public bool IsCurrent { get; set; }
+    public DateTime? ArchivedAt { get; set; }
 }

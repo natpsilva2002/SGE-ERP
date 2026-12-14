@@ -45,6 +45,15 @@ public class PurchaseRequestItem : BaseEntity
         Observation = observation;
     }
 
+    public PurchaseRequestItem CopyTo(Guid requestId) => new()
+    {
+        PurchaseRequestId = requestId,
+        ItemId = ItemId,
+        Quantity = Quantity,
+        Unit = Unit,
+        Observation = Observation
+    };
+
     public void Update(
         decimal quantity,
         string unit,

@@ -75,11 +75,15 @@ public class ServiceOrderController : ControllerBase
     [HttpGet("export")]
     public async Task<IActionResult> Export(
         [FromQuery] string? search = null,
-        [FromQuery] int? status = null)
+        [FromQuery] int? status = null,
+        [FromQuery] DateTimeOffset? startDate = null,
+        [FromQuery] DateTimeOffset? endDate = null)
     {
         var orders = (await _service.GetAllAsync()).Where(order =>
             (!status.HasValue || (Enum.IsDefined(typeof(ServiceOrderExecutionStatus), status.Value) &&
                 order.ExecutionStatus == (ServiceOrderExecutionStatus)status.Value)) &&
+            (!startDate.HasValue || order.CreatedAt >= startDate.Value.UtcDateTime) &&
+            (!endDate.HasValue || order.CreatedAt < endDate.Value.UtcDateTime) &&
             (string.IsNullOrWhiteSpace(search) ||
                 order.Number.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 order.ServiceDescription.Contains(search, StringComparison.OrdinalIgnoreCase) ||

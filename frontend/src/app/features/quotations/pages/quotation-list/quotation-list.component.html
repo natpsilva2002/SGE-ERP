@@ -5,6 +5,22 @@
   </div>
 </section>
 
+<nav class="workflow-list-tabs" aria-label="Exibição dos registros">
+  <button type="button" [attr.aria-pressed]="view() === 'main'" (click)="view.set('main')">Principal</button>
+  <button type="button" [attr.aria-pressed]="view() === 'hidden'" (click)="view.set('hidden')">Ocultos</button>
+  <button *ngIf="canViewDeleted" type="button" [attr.aria-pressed]="view() === 'deleted'" (click)="view.set('deleted')">Excluídos</button>
+</nav>
+
+@if (view() === 'deleted') {
+  <app-deleted-records type="cotacoes"></app-deleted-records>
+} @else {
+  <div class="workflow-list-tabs" role="group" aria-label="Período">
+    <button *ngFor="let days of periods" type="button" [attr.aria-pressed]="isPeriod(days)" (click)="setPeriod(days)">
+      Últimos {{ days }} dias
+    </button>
+  </div>
+
+
 <section class="toolbar">
   <label>
     <span>Buscar</span>
@@ -79,3 +95,4 @@
     </article>
   </div>
 </section>
+}

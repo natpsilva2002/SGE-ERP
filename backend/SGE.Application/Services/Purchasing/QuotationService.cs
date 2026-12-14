@@ -65,17 +65,24 @@ public class QuotationService : IQuotationService
         return MapToDto(quotation);
     }
 
-    public async Task<QuotationDto?> AddAttachmentAsync(Guid quotationId, Guid supplierId, string originalFileName, string filePath, string contentType, long fileSizeBytes, Guid uploadedByUserId)
+    public async Task<QuotationDto?> AddAttachmentAsync(Guid quotationId, Guid supplierId, string originalFileName, string filePath, string contentType, long fileSizeBytes, Guid uploadedByUserId, Guid? replaceAttachmentId = null)
     {
         return await _repository.WithAttachmentLockAsync<QuotationDto?>(quotationId, async () =>
         {
             var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
             if (quotation == null) return null;
             if (!quotation.CanAddAttachments) throw new InvalidOperationException("Novos anexos so podem ser incluidos enquanto a aprovacao final da cotacao estiver pendente.");
-            if (quotation.Attachments.Any())
-                throw new InvalidOperationException("Esta cotacao ja possui um anexo. E permitido apenas um arquivo por cotacao.");
-            var items = (await _quotationItemRepository.GetAllAsync()).Where(x => x.QuotationId == quotationId && x.SupplierId == supplierId);
-            if (!items.Any()) throw new ArgumentException("O fornecedor informado nao possui orcamento nesta cotacao.");
+            var current = quotation.Attachments.SingleOrDefault(x => x.SupplierId == supplierId && x.IsCurrent);
+            if (current?.Id != replaceAttachmentId)
+                throw new InvalidOperationException("Atualize a página e confirme o anexo vigente deste fornecedor.");
+            var items = await GetQuotationItemsAsync(quotationId);
+            if (!items.Any(item => item.SupplierId == supplierId)) throw new ArgumentException("O fornecedor informado não possui orçamento nesta cotação.");
+            if (current != null)
+            {
+                current.Archive(uploadedByUserId);
+                await _repository.SaveChangesAsync();
+            }
+
             var attachment = new QuotationAttachment(quotationId, supplierId, originalFileName, filePath, contentType, fileSizeBytes, uploadedByUserId);
             quotation.Attachments.Add(attachment);
             await _repository.AddAttachmentAsync(attachment);
@@ -93,21 +100,21 @@ public class QuotationService : IQuotationService
         return attachment == null ? null : (attachment.FilePath, attachment.OriginalFileName, attachment.ContentType);
     }
 
-    public async Task<(bool Deleted, string? FilePath)> DeleteAttachmentAsync(Guid quotationId, Guid attachmentId)
-    {
-        var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
-        if (quotation == null) return (false, null);
-        if (!quotation.IsEditable) throw new InvalidOperationException("Anexos so podem ser alterados antes da aprovacao efetiva da cotacao.");
-        var attachment = quotation.Attachments.FirstOrDefault(x => x.Id == attachmentId);
-        if (attachment == null) return (false, null);
-        var path = attachment.FilePath;
-        quotation.Attachments.Remove(attachment);
-        _repository.RemoveAttachment(attachment);
-        await _repository.SaveChangesAsync();
-        return (true, path);
-    }
+    public Task<bool> DeleteAttachmentAsync(Guid quotationId, Guid attachmentId, Guid userId) =>
+        _repository.WithAttachmentLockAsync(quotationId, async () =>
+        {
+            var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
+            if (quotation == null) return false;
+            if (!quotation.CanAddAttachments)
+                throw new InvalidOperationException("Anexos só podem ser alterados enquanto a cotação estiver editável.");
+            var attachment = quotation.Attachments.SingleOrDefault(x => x.Id == attachmentId && x.IsCurrent);
+            if (attachment == null) return false;
+            attachment.Archive(userId);
+            await _repository.SaveChangesAsync();
+            return true;
+        });
 
-    public async Task<QuotationDto> CreateAsync(CreateQuotationDto dto)
+    public async Task<QuotationDto> CreateAsync(CreateQuotationDto dto, Guid? userId = null)
     {
         var purchaseRequest = await _purchaseRequestRepository
             .GetByIdAsync(dto.PurchaseRequestId);
@@ -130,7 +137,7 @@ public class QuotationService : IQuotationService
 
         var quotation = new Quotation(
             dto.PurchaseRequestId,
-            await GenerateQuotationNumberAsync());
+            await GenerateQuotationNumberAsync()) { CreatedBy = userId };
 
         await _repository.AddAsync(quotation);
         purchaseRequest.MarkQuotationInProgress();
@@ -203,22 +210,6 @@ public class QuotationService : IQuotationService
         quotation.SupplierOffers.Remove(offer);
         _repository.Update(quotation);
         await _repository.SaveChangesAsync();
-        return true;
-    }
-
-    public async Task<bool> DeleteAsync(Guid id)
-    {
-        var quotation = await _repository.GetByIdAsync(id);
-
-        if (quotation == null)
-            return false;
-
-        if (!quotation.IsEditable)
-            throw new InvalidOperationException("Cotacoes aprovadas nao podem ser excluidas.");
-
-        _repository.Remove(quotation);
-        await _repository.SaveChangesAsync();
-
         return true;
     }
 
@@ -614,10 +605,11 @@ public class QuotationService : IQuotationService
         return new QuotationDto
         {
             Id = quotation.Id,
+            IsHidden = quotation.IsHidden,
             PurchaseRequestId = quotation.PurchaseRequestId,
             Number = quotation.Number,
             QuotationDate = quotation.QuotationDate,
-            CreatedByUserName = FormatUserName(quotation.PurchaseRequest?.RequestedByUser),
+            CreatedByUserName = FormatUserName(quotation.CreatedByUser ?? quotation.PurchaseRequest?.RequestedByUser),
             Observation = quotation.Observation,
             Status = quotation.Status,
             FirstApprovedAt = quotation.FirstApprovedAt,
@@ -631,7 +623,7 @@ public class QuotationService : IQuotationService
                 Id = x.Id, QuotationId = x.QuotationId, SupplierId = x.SupplierId,
                 OriginalFileName = x.OriginalFileName, ContentType = x.ContentType,
                 FileSizeBytes = x.FileSizeBytes, UploadedByUserId = x.UploadedByUserId,
-                UploadedAt = x.UploadedAt
+                UploadedAt = x.UploadedAt, IsCurrent = x.IsCurrent, ArchivedAt = x.ArchivedAt
             }).ToList(),
             SupplierOffers = quotation.SupplierOffers
                 .Select(x => new QuotationSupplierOfferDto
@@ -647,6 +639,7 @@ public class QuotationService : IQuotationService
         return new PurchaseOrderDto
         {
             Id = purchaseOrder.Id,
+            IsHidden = purchaseOrder.IsHidden,
             QuotationId = purchaseOrder.QuotationId,
             SupplierId = purchaseOrder.SupplierId,
             SupplierName = purchaseOrder.Supplier?.TradeName ??

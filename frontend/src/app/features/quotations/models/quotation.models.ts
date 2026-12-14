@@ -3,6 +3,7 @@ import { QuotationStatus } from './quotation-status';
 
 export interface Quotation {
   id: string;
+  isHidden: boolean;
   purchaseRequestId: string;
   number: string;
   quotationDate: string;
@@ -25,6 +26,8 @@ export interface QuotationSupplierOffer {
 }
 
 export interface QuotationAttachment {
+  isCurrent: boolean;
+  archivedAt?: string;
   id: string;
   quotationId: string;
   supplierId: string;

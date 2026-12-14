@@ -5,6 +5,7 @@ namespace SGE.Application.DTOs.PurchaseOrder;
 public class PurchaseOrderDto
 {
     public Guid Id { get; set; }
+    public bool IsHidden { get; set; }
 
     public Guid QuotationId { get; set; }
 

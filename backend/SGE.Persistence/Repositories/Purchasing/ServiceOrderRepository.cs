@@ -105,6 +105,6 @@ public class ServiceOrderRepository
 
     public async Task<bool> ExistsByNumberAsync(string number)
     {
-        return await _dbSet.AnyAsync(x => x.Number == number);
+        return await _dbSet.IgnoreQueryFilters().AnyAsync(x => x.Number == number);
     }
 }

@@ -24,7 +24,11 @@ public class GenericRepository<TEntity> : IGenericRepository<TEntity>
 
     public async Task<TEntity?> GetByIdAsync(Guid id)
     {
-        return await _dbSet.FindAsync(id);
+        var entity = await _dbSet.FindAsync(id);
+        return entity is SGE.Domain.Common.BaseSoftDeleteEntity { IsDeleted: true }
+            and (SGE.Domain.Entities.Purchasing.PurchaseRequest or SGE.Domain.Entities.Purchasing.Quotation
+                or SGE.Domain.Entities.Purchasing.PurchaseOrder or SGE.Domain.Entities.Purchasing.ServiceOrder)
+            ? null : entity;
     }
 
     public async Task<IEnumerable<TEntity>> FindAsync(Expression<Func<TEntity, bool>> predicate)

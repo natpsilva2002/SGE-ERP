@@ -9,7 +9,7 @@ public interface IQuotationService
 
     Task<QuotationDto?> GetByIdAsync(Guid id);
 
-    Task<QuotationDto> CreateAsync(CreateQuotationDto dto);
+    Task<QuotationDto> CreateAsync(CreateQuotationDto dto, Guid? userId = null);
 
     Task<QuotationDto?> UpdateAsync(
         Guid id,
@@ -22,7 +22,6 @@ public interface IQuotationService
 
     Task<bool> DeleteSupplierOfferAsync(Guid quotationId, Guid supplierId);
 
-    Task<bool> DeleteAsync(Guid id);
 
     Task<QuotationDto?> SubmitForApprovalAsync(Guid id);
 
@@ -32,7 +31,7 @@ public interface IQuotationService
 
     Task<QuotationDto?> RejectAsync(Guid id, ApprovalDecisionDto dto);
 
-    Task<QuotationDto?> AddAttachmentAsync(Guid quotationId, Guid supplierId, string originalFileName, string filePath, string contentType, long fileSizeBytes, Guid uploadedByUserId);
+    Task<QuotationDto?> AddAttachmentAsync(Guid quotationId, Guid supplierId, string originalFileName, string filePath, string contentType, long fileSizeBytes, Guid uploadedByUserId, Guid? replaceAttachmentId = null);
     Task<(string FilePath, string FileName, string ContentType)?> GetAttachmentAsync(Guid quotationId, Guid attachmentId);
-    Task<(bool Deleted, string? FilePath)> DeleteAttachmentAsync(Guid quotationId, Guid attachmentId);
+    Task<bool> DeleteAttachmentAsync(Guid quotationId, Guid attachmentId, Guid userId);
 }

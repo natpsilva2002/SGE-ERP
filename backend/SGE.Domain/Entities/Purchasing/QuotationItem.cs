@@ -115,6 +115,20 @@ public class QuotationItem : BaseEntity
             : observation.Trim();
     }
 
+    public QuotationItem CopyTo(Guid quotationId) => new()
+    {
+        QuotationId = quotationId,
+        PurchaseRequestItemId = PurchaseRequestItemId,
+        SupplierId = SupplierId,
+        UnitPrice = UnitPrice,
+        TotalPrice = TotalPrice,
+        DeliveryDays = DeliveryDays,
+        ProposalNumber = ProposalNumber,
+        PaymentCondition = PaymentCondition,
+        InstallmentCount = InstallmentCount,
+        Observation = Observation
+    };
+
     public void Select()
     {
         Selected = true;

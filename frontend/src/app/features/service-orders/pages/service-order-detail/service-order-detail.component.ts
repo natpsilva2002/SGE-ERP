@@ -1,3 +1,4 @@
+import { WorkflowActionsComponent } from '../../../../shared/workflow/workflow-actions.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -38,7 +39,7 @@ import { ServiceOrderService } from '../../services/service-order.service';
 @Component({
   selector: 'app-service-order-detail',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [WorkflowActionsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './service-order-detail.component.html',
   styleUrl: './service-order-detail.component.css'
 })

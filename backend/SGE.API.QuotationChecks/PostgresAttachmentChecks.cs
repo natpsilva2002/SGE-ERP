@@ -22,22 +22,30 @@ internal static class PostgresAttachmentChecks
         var user = new User("Local", "Check", "local@example.invalid", "unused", role.Id);
         var supplier = new Supplier(null, "Local", "Local", "", "", "", "", "", "", null, "", "", "", "");
         var request = new PurchaseRequest(company.Id, work.Id, user.Id, "REQ-CHECK", "Synthetic local data");
-        var quotation = new Quotation(request.Id, "QUO-RACE-CHECK");
-        var legacy = new Quotation(request.Id, "QUO-LEGACY-CHECK");
-        var finalRace = new Quotation(request.Id, "QUO-APPROVAL-CHECK");
+        var otherSupplier = new Supplier(null, "Outro", "Outro", "00000000001", "", "", "", "", "", null, "", "", "", "");
+        var buyerRole = new Role("Compras", "Local test");
+        var buyer = new User("Compras", "Check", "buyer@example.invalid", "unused", buyerRole.Id);
+        var legacyRequest = new PurchaseRequest(company.Id, work.Id, user.Id, "REQ-LEGACY", "Synthetic local data");
+        var finalRequest = new PurchaseRequest(company.Id, work.Id, user.Id, "REQ-FINAL", "Synthetic local data");
+        var quotation = new Quotation(request.Id, "QUO-RACE-CHECK") { CreatedBy = buyer.Id };
+        var legacy = new Quotation(legacyRequest.Id, "QUO-LEGACY-CHECK");
+        var finalRace = new Quotation(finalRequest.Id, "QUO-APPROVAL-CHECK");
         await using (var setup = new SgeDbContext(options))
         {
             await setup.Database.EnsureCreatedAsync();
             Require(!await setup.Quotations.AnyAsync() && !await setup.Users.AnyAsync(), "A fresh local test container is required.");
-            setup.AddRange(company, work, role, user, supplier, request, quotation, legacy, finalRace);
-            setup.AddRange(
-                new QuotationAttachment(legacy.Id, supplier.Id, "old-1.pdf", "local-check/old-1.pdf", "application/pdf", 3, user.Id),
-                new QuotationAttachment(legacy.Id, supplier.Id, "old-2.pdf", "local-check/old-2.pdf", "application/pdf", 3, user.Id));
+            setup.AddRange(company, work, role, user, buyerRole, buyer, supplier, otherSupplier,
+                request, legacyRequest, finalRequest, quotation, legacy, finalRace);
+            var historical = new QuotationAttachment(legacy.Id, supplier.Id, "old-1.pdf",
+                "local-check/old-1.pdf", "application/pdf", 3, user.Id);
+            historical.Archive(user.Id);
+            setup.AddRange(historical,
+                new QuotationAttachment(legacy.Id, supplier.Id, "old-2.pdf", "local-check/old-2.pdf",
+                    "application/pdf", 3, user.Id));
             await setup.SaveChangesAsync();
         }
 
-        // Independent request contexts start together; the real repository transaction
-        // must allow exactly one attachment, even without a new database constraint.
+        // The row lock and partial unique index permit one current attachment per supplier.
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attempts = Enumerable.Range(0, 8).Select(async i =>
         {
@@ -52,8 +60,13 @@ internal static class PostgresAttachmentChecks
         await using (var verify = new SgeDbContext(options))
         {
             var saved = await new QuotationRepository(verify).GetByIdWithApprovalsAsync(quotation.Id);
-            Require(saved!.Attachments.Count == 1, "The database must contain only one attachment.");
-            Require(!await Attempt(verify, legacy.Id, 99), "Historical multiple attachments cannot accept a third.");
+            Require(saved!.Attachments.Count == 1, "A supplier must have exactly one current attachment.");
+            Require(await Attempt(verify, quotation.Id, 98, otherSupplier.Id), "A second supplier can upload independently.");
+            var current = saved.Attachments.Single(x => x.SupplierId == supplier.Id);
+            Require(await Attempt(verify, quotation.Id, 99, supplier.Id, current.Id), "Current attachment can be replaced.");
+            Require(saved.Attachments.Count(x => x.IsCurrent) == 2 && !current.IsCurrent,
+                "Replacement preserves history and the other supplier's current file.");
+            Require(!await Attempt(verify, legacy.Id, 97), "The current historical attachment requires explicit replacement.");
         }
         await using (var verify = new SgeDbContext(options))
         {
@@ -74,21 +87,42 @@ internal static class PostgresAttachmentChecks
             await transaction.CommitAsync();
             Require(!await attempt.WaitAsync(TimeSpan.FromSeconds(10)), "Final approval must block the waiting upload.");
         }
-        Console.WriteLine("PASS: real PostgreSQL: eight simultaneous uploads yield one file; legacy multiple files unchanged; final approval blocks waiting upload. No migration or production data used.");
+        await using (var verify = new SgeDbContext(options))
+        {
+            var workflow = new WorkflowRepository(verify);
+            Require(await workflow.SetHiddenAsync("cotacoes", quotation.Id, true, default), "Hide quotation.");
+            Require(await verify.Quotations.AnyAsync(x => x.Id == quotation.Id && x.IsHidden), "Hidden record remains operational.");
+            Require(await workflow.ReturnAsync("cotacoes", quotation.Id, "cotacoes", "Corrigir proposta", user.Id, default),
+                "Administrator can return the quotation.");
+            var notices = await workflow.GetReturnsAsync(buyer.Id, default);
+            Require(notices.Count == 1 && notices[0].Description == "Corrigir proposta", "Notify only the quotation creator.");
+            Require((await workflow.GetReturnsAsync(user.Id, default)).Count == 0, "Administrator is not notified for buyer's quote.");
+            var id = Guid.Parse(notices[0].Route!.Split('/').Last());
+            var draft = await verify.Quotations.SingleAsync(x => x.Id == id);
+            Require(draft.Status == SGE.Domain.Enums.QuotationStatus.Draft && !draft.IsHidden, "Notification links to new draft.");
+            Require(!await verify.Quotations.AnyAsync(x => x.Id == quotation.Id), "Original quotation is archived.");
+            Require((await workflow.GetDeletedAsync("cotacoes", default)).Single().DeletedBy == user.Id, "Deletion is audited.");
+            Require(await verify.QuotationAttachments.CountAsync(x => x.QuotationId == draft.Id && x.IsCurrent) == 2,
+                "The replacement draft retains current proposals by supplier.");
+            Require(await workflow.DeleteAsync("obras", work.Id, user.Id, default), "Work can be deleted.");
+            Require((await workflow.GetDeletedAsync("obras", default)).Single().DeletedByName == "Local Check", "Deleted work shows actor name.");
+            Require(await verify.PurchaseRequests.AnyAsync(x => x.WorkId == work.Id), "Historical work references are kept.");
+        }
+        Console.WriteLine("PASS: PostgreSQL uploads, attachment history, approval locking, visibility, audited deletion and return notifications.");
 
-        async Task<bool> Attempt(SgeDbContext db, Guid quotationId, int number)
+        async Task<bool> Attempt(SgeDbContext db, Guid quotationId, int number, Guid? supplierId = null, Guid? replacementId = null)
         {
             var items = Stub<IQuotationItemRepository>.Create((name, _) => name == "GetAllAsync"
-                ? Task.FromResult<IEnumerable<QuotationItem>>([new(quotationId, Guid.NewGuid(), supplier.Id, 1m, 1m, 1)])
+                ? Task.FromResult<IEnumerable<QuotationItem>>([new(quotationId, Guid.NewGuid(), supplierId ?? supplier.Id, 1m, 1m, 1)])
                 : throw new Exception(name));
             var service = new QuotationService(new QuotationRepository(db), null!, null!, items,
                 null!, null!, null!, null!, null!, NullLogger<QuotationService>.Instance);
             try
             {
-                await service.AddAttachmentAsync(quotationId, supplier.Id, $"file-{number}.pdf", $"local-check/{number}.pdf", "application/pdf", 3, user.Id);
+                await service.AddAttachmentAsync(quotationId, supplierId ?? supplier.Id, $"file-{number}.pdf", $"local-check/{number}.pdf", "application/pdf", 3, user.Id, replacementId);
                 return true;
             }
-            catch (InvalidOperationException ex) when (ex.Message.Contains("ja possui um anexo") || ex.Message.Contains("aprovacao final"))
+            catch (InvalidOperationException ex) when (ex.Message.Contains("anexo vigente") || ex.Message.Contains("aprovacao final"))
             {
                 return false;
             }

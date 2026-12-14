@@ -5,7 +5,7 @@
     <p>Gerencie contratos, execução, medições e pagamentos em um só lugar.</p>
   </div>
   <div class="page-header-actions">
-    <button type="button" class="export-action" [disabled]="exporting()" (click)="exportExcel()">
+    <button type="button" class="export-action" *ngIf="view() !== 'deleted'" [disabled]="exporting()" (click)="exportExcel()">
       {{ exporting() ? 'Gerando Excel...' : 'Exportar Excel' }}
     </button>
     <a *ngIf="canCreate()" class="primary-action" routerLink="/app/ordens-servico/nova">
@@ -13,6 +13,26 @@
     </a>
   </div>
 </section>
+
+<nav *ngIf="canViewDeleted" class="workflow-list-tabs" aria-label="Exibição dos registros">
+  <button type="button" [attr.aria-pressed]="view() === 'main'" (click)="view.set('main')">Principal</button>
+  <button *ngIf="canViewDeleted" type="button" [attr.aria-pressed]="view() === 'deleted'" (click)="view.set('deleted')">Excluídos</button>
+</nav>
+
+@if (view() === 'deleted') {
+  <app-deleted-records type="ordens-servico"></app-deleted-records>
+} @else {
+  <div class="workflow-list-tabs" role="group" aria-label="Período">
+    <button *ngFor="let days of periods" type="button" [attr.aria-pressed]="isPeriod(days)" (click)="setPeriod(days)">
+      Últimos {{ days }} dias
+    </button>
+  </div>
+  <div class="workflow-list-tabs">
+    <label>Data inicial <input type="date" [formControl]="startDateControl"></label>
+    <label>Data final <input type="date" [formControl]="endDateControl"></label>
+    <button type="button" (click)="startDateControl.setValue(''); endDateControl.setValue('')">Limpar período</button>
+  </div>
+
 
 <nav class="status-tabs" aria-label="Filtrar ordens de serviço">
   <button type="button" [class.active]="selectedStatus() === null" [attr.aria-pressed]="selectedStatus() === null" (click)="setStatusFilter(null)">
@@ -117,3 +137,4 @@
     </article>
   </div>
 </section>
+}

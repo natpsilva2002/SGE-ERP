@@ -35,14 +35,14 @@ public class QuotationController : ControllerBase
     [Authorize(Roles = AppRoles.QuotationManagers)]
     [RequestSizeLimit(12 * 1024 * 1024)]
     [HttpPost("{id:guid}/attachments")]
-    public async Task<ActionResult<QuotationDto>> UploadAttachments(Guid id, [FromForm] Guid supplierId, [FromForm] List<IFormFile> files)
+    public async Task<ActionResult<QuotationDto>> UploadAttachments(Guid id, [FromForm] Guid supplierId, [FromForm] List<IFormFile> files, [FromForm] Guid? replaceAttachmentId = null)
     {
         var stored = new List<string>();
         try
         {
             _logger.LogInformation("Quotation attachment upload received. QuotationId={QuotationId}, SupplierId={SupplierId}, FileCount={FileCount}", id, supplierId, files?.Count ?? 0);
             if (files == null || files.Count != 1 || Request.Form.Files.Count != 1)
-                return BadRequest(new { message = "Selecione apenas um arquivo por cotacao." });
+                return BadRequest(new { message = "Selecione apenas um arquivo por fornecedor." });
             foreach (var file in files)
                 ValidateFile(file);
             _logger.LogInformation("Quotation attachment validation passed. QuotationId={QuotationId}, FileCount={FileCount}", id, files.Count);
@@ -56,7 +56,7 @@ public class QuotationController : ControllerBase
                 var key = await _fileStorage.UploadAsync(stream, $"quotation-attachments/quotations/{id:N}/suppliers/{supplierId:N}", extension, file.ContentType, HttpContext.RequestAborted, file.Length);
                 stored.Add(key);
                 _logger.LogInformation("Persisting quotation attachment metadata. QuotationId={QuotationId}, SupplierId={SupplierId}, FileSizeBytes={FileSizeBytes}", id, supplierId, file.Length);
-                result = await _service.AddAttachmentAsync(id, supplierId, Path.GetFileName(file.FileName), key, file.ContentType, file.Length, _currentUserService.UserId);
+                result = await _service.AddAttachmentAsync(id, supplierId, Path.GetFileName(file.FileName), key, file.ContentType, file.Length, _currentUserService.UserId, replaceAttachmentId);
                 if (result == null) { await DeleteFilesAsync(stored); return NotFound(); }
             }
             return Ok(result);
@@ -89,9 +89,8 @@ public class QuotationController : ControllerBase
     {
         try
         {
-            var result = await _service.DeleteAttachmentAsync(id, attachmentId);
-            if (!result.Deleted) return NotFound();
-            if (result.FilePath != null) await _fileStorage.DeleteAsync(result.FilePath, HttpContext.RequestAborted);
+            if (!await _service.DeleteAttachmentAsync(id, attachmentId, _currentUserService.UserId))
+                return NotFound();
             return NoContent();
         }
         catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
@@ -145,7 +144,7 @@ public class QuotationController : ControllerBase
     {
         try
         {
-            var quotation = await _service.CreateAsync(dto);
+            var quotation = await _service.CreateAsync(dto, _currentUserService.UserId);
 
             return CreatedAtAction(
                 nameof(GetById),
@@ -306,25 +305,6 @@ public class QuotationController : ControllerBase
             {
                 message = ex.Message
             });
-        }
-    }
-
-    [Authorize(Roles = AppRoles.Admin)]
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        try
-        {
-            var deleted = await _service.DeleteAsync(id);
-
-            if (!deleted)
-                return NotFound();
-
-            return NoContent();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
         }
     }
 

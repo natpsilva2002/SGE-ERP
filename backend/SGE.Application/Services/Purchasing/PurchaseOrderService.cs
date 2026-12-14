@@ -131,24 +131,12 @@ public class PurchaseOrderService : IPurchaseOrderService
         return MapToDto(purchaseOrder);
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
-    {
-        var purchaseOrder = await _repository.GetByIdAsync(id);
-
-        if (purchaseOrder == null)
-            return false;
-
-        _repository.Remove(purchaseOrder);
-        await _repository.SaveChangesAsync();
-
-        return true;
-    }
-
     private static PurchaseOrderDto MapToDto(PurchaseOrder purchaseOrder)
     {
         return new PurchaseOrderDto
         {
             Id = purchaseOrder.Id,
+            IsHidden = purchaseOrder.IsHidden,
             QuotationId = purchaseOrder.QuotationId,
             SupplierId = purchaseOrder.SupplierId,
             SupplierName = purchaseOrder.Supplier?.TradeName ??

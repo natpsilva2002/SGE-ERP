@@ -33,6 +33,7 @@ public class SgeDbContext : DbContext
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
     public DbSet<PurchaseRequestItem> PurchaseRequestItems => Set<PurchaseRequestItem>();
 
+    public DbSet<WorkflowReturn> WorkflowReturns => Set<WorkflowReturn>();
     public DbSet<Quotation> Quotations => Set<Quotation>();
     public DbSet<QuotationItem> QuotationItems => Set<QuotationItem>();
     public DbSet<QuotationSupplierOffer> QuotationSupplierOffers => Set<QuotationSupplierOffer>();
@@ -62,5 +63,46 @@ public class SgeDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SgeDbContext).Assembly);
+
+        modelBuilder.Entity<PurchaseRequest>().HasQueryFilter(x => !x.IsDeleted);
+        modelBuilder.Entity<Quotation>().HasQueryFilter(x => !x.IsDeleted);
+        modelBuilder.Entity<PurchaseOrder>().HasQueryFilter(x => !x.IsDeleted);
+        modelBuilder.Entity<ServiceOrder>().HasQueryFilter(x => !x.IsDeleted);
+        modelBuilder.Entity<PurchaseRequestItem>().HasQueryFilter(x => !x.PurchaseRequest.IsDeleted);
+        modelBuilder.Entity<QuotationItem>().HasQueryFilter(x => !x.Quotation.IsDeleted);
+        modelBuilder.Entity<QuotationAttachment>().HasQueryFilter(x => !x.Quotation.IsDeleted);
+        modelBuilder.Entity<QuotationSupplierOffer>().HasQueryFilter(x => !x.Quotation.IsDeleted);
+        modelBuilder.Entity<PurchaseOrderItem>().HasQueryFilter(x => !x.PurchaseOrder.IsDeleted);
+        modelBuilder.Entity<Payment>().HasQueryFilter(x => !x.PurchaseOrder.IsDeleted);
+        modelBuilder.Entity<PaymentAttachment>().HasQueryFilter(x => !x.Payment.PurchaseOrder.IsDeleted);
+        modelBuilder.Entity<Receipt>().HasQueryFilter(x => !x.PurchaseOrder.IsDeleted);
+        modelBuilder.Entity<ReceiptItem>().HasQueryFilter(x => !x.Receipt.PurchaseOrder.IsDeleted);
+        modelBuilder.Entity<ServiceAdvancePaymentRequest>().HasQueryFilter(x => !x.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceMeasurement>().HasQueryFilter(x => !x.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceMeasurementAttachment>().HasQueryFilter(x => !x.ServiceMeasurement.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceOrderAmendment>().HasQueryFilter(x => !x.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceOrderAmendmentAttachment>().HasQueryFilter(x => !x.Amendment.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceOrderAttachment>().HasQueryFilter(x => !x.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceOrderPayment>().HasQueryFilter(x => !x.ServiceOrder.IsDeleted);
+        modelBuilder.Entity<ServiceOrderPaymentAttachment>().HasQueryFilter(x => !x.ServiceOrderPayment.ServiceOrder.IsDeleted);
+
+        modelBuilder.Entity<PurchaseRequest>().Property(x => x.IsDeleted).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseRequest>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<Quotation>().Property(x => x.IsDeleted).IsConcurrencyToken();
+        modelBuilder.Entity<Quotation>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseOrder>().Property(x => x.IsDeleted).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseOrder>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<PurchaseOrder>().Property(x => x.PaymentStatus).IsConcurrencyToken();
+        modelBuilder.Entity<ServiceOrder>().Property(x => x.IsDeleted).IsConcurrencyToken();
+        modelBuilder.Entity<ServiceOrder>().Property(x => x.ExecutionStatus).IsConcurrencyToken();
+        modelBuilder.Entity<Work>().Property(x => x.IsDeleted).IsConcurrencyToken();
+
+        modelBuilder.Entity<WorkflowReturn>(builder =>
+        {
+            builder.Property(x => x.Reason).HasMaxLength(500);
+            builder.Property(x => x.SourceType).HasMaxLength(24);
+            builder.Property(x => x.TargetType).HasMaxLength(24);
+            builder.HasIndex(x => new { x.RecipientId, x.CreatedAt });
+        });
     }
 }

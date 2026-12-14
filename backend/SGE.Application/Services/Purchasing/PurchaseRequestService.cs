@@ -79,7 +79,7 @@ public class PurchaseRequestService : IPurchaseRequestService
     {
         var work = await _workRepository.GetByIdAsync(dto.WorkId);
 
-        if (work == null)
+        if (work == null || !work.IsActive)
             throw new ArgumentException("A obra informada nao existe.");
 
         var company = await FindStructuralCompanyAsync();
@@ -186,7 +186,7 @@ public class PurchaseRequestService : IPurchaseRequestService
             var workId = dto.WorkId ?? purchaseRequest.WorkId;
             var work = await _workRepository.GetByIdAsync(workId);
 
-            if (work == null)
+            if (work == null || (workId != purchaseRequest.WorkId && !work.IsActive))
                 throw new ArgumentException("A obra informada nao existe.");
 
             purchaseRequest.UpdateMaterial(work.Id, dto.Description);
@@ -316,31 +316,6 @@ public class PurchaseRequestService : IPurchaseRequestService
         await _repository.SaveChangesAsync();
 
         return MapToDto(purchaseRequest);
-    }
-
-    public async Task<bool> DeleteAsync(Guid id)
-    {
-        var purchaseRequest = await _repository.GetByIdAsync(id);
-
-        if (purchaseRequest == null)
-            return false;
-
-        if (purchaseRequest.Status == PurchaseRequestStatus.Approved ||
-            purchaseRequest.Status == PurchaseRequestStatus.Rejected ||
-            purchaseRequest.Status == PurchaseRequestStatus.PurchaseOrderGenerated ||
-            purchaseRequest.Status == PurchaseRequestStatus.Finished ||
-            purchaseRequest.Status == PurchaseRequestStatus.Cancelled)
-            throw new InvalidOperationException("Solicitacoes aprovadas ou finalizadas nao podem ser excluidas.");
-
-        if (purchaseRequest.Type == PurchaseRequestType.Material &&
-            await _quotationRepository.ExistsForPurchaseRequestAsync(purchaseRequest.Id))
-            throw new InvalidOperationException(
-                "Esta solicitacao nao pode ser excluida porque ja possui cotacao vinculada.");
-
-        _repository.Remove(purchaseRequest);
-        await _repository.SaveChangesAsync();
-
-        return true;
     }
 
     public async Task<PurchaseRequestDto?> CancelAsync(Guid id)

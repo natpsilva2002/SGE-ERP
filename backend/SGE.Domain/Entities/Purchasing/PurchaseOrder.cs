@@ -11,6 +11,7 @@ public class PurchaseOrder : BaseSoftDeleteEntity
 
     public Guid SupplierId { get; private set; }
 
+    public bool IsHidden { get; set; }
     public string Number { get; private set; } = string.Empty;
 
     public DateTime IssueDate { get; private set; }

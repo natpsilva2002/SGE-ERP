@@ -28,12 +28,14 @@ export class PurchaseOrderService {
     startDate: string;
     endDate: string;
     receivingTab: string;
+    hidden?: boolean;
   }): Observable<Blob> {
     let params = new HttpParams();
     if (filters.search.trim()) params = params.set('search', filters.search.trim());
     if (filters.status !== 'all') params = params.set('status', String(filters.status));
     if (filters.startDate) params = params.set('startDate', filters.startDate);
     if (filters.endDate) params = params.set('endDate', filters.endDate);
+    if (filters.hidden) params = params.set('hidden', 'true');
     if (filters.receivingTab !== 'all') params = params.set('receivingTab', filters.receivingTab);
 
     return this.http.get(`${this.apiUrl}/PurchaseOrder/export`, {

@@ -20,7 +20,6 @@ public class WorkCostsRepository : IWorkCostsRepository
     {
         var works = await _context.Works
             .AsNoTracking()
-            .Where(x => !x.IsDeleted)
             .OrderBy(x => x.Code)
             .Select(x => new DashboardWorkOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
             .ToListAsync();

@@ -1,3 +1,5 @@
+import { matchesDateRange, recentPeriod } from '../../../../shared/workflow/list-period';
+import { DeletedRecordsComponent } from '../../../../shared/workflow/deleted-records.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -26,7 +28,7 @@ import { ServiceOrderService } from '../../../service-orders/services/service-or
 @Component({
   selector: 'app-purchase-request-list',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [DeletedRecordsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './purchase-request-list.component.html',
   styleUrl: './purchase-request-list.component.css'
 })
@@ -39,10 +41,15 @@ export class PurchaseRequestListComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
 
+  readonly canViewDeleted = this.authService.hasRole([AppRoles.Admin]);
+  readonly view = signal<'main' | 'deleted'>('main');
+  readonly periods = [7, 15, 30];
+  private readonly defaultPeriod = recentPeriod(30);
+
   readonly searchControl = new FormControl('', { nonNullable: true });
   readonly statusControl = new FormControl<number | 'all'>('all', { nonNullable: true });
-  readonly startDateControl = new FormControl('', { nonNullable: true });
-  readonly endDateControl = new FormControl('', { nonNullable: true });
+  readonly startDateControl = new FormControl(this.defaultPeriod.start, { nonNullable: true });
+  readonly endDateControl = new FormControl(this.defaultPeriod.end, { nonNullable: true });
   readonly statusOptions = purchaseRequestStatusOptions;
 
   readonly loading = signal(false);
@@ -59,7 +66,7 @@ export class PurchaseRequestListComponent implements OnInit {
         request.number.toLowerCase().includes(search) ||
         request.description.toLowerCase().includes(search);
       const matchesStatus = status === 'all' || request.status === status;
-      const matchesDate = this.matchesDateRange(
+      const matchesDate = matchesDateRange(
         request.createdAt,
         this.startDateControl.value,
         this.endDateControl.value);
@@ -67,6 +74,17 @@ export class PurchaseRequestListComponent implements OnInit {
       return matchesSearch && matchesStatus && matchesDate;
     });
   });
+
+  setPeriod(days: number): void {
+    const period = recentPeriod(days);
+    this.startDateControl.setValue(period.start);
+    this.endDateControl.setValue(period.end);
+  }
+
+  isPeriod(days: number): boolean {
+    const period = recentPeriod(days);
+    return this.startDateControl.value === period.start && this.endDateControl.value === period.end;
+  }
 
   ngOnInit(): void {
     this.load();
@@ -253,29 +271,4 @@ export class PurchaseRequestListComponent implements OnInit {
     this.toast.success(message);
   }
 
-  private matchesDateRange(value: string, start: string, end: string): boolean {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return true;
-    }
-
-    if (start) {
-      const startDate = new Date(`${start}T00:00:00`);
-
-      if (date < startDate) {
-        return false;
-      }
-    }
-
-    if (end) {
-      const endDate = new Date(`${end}T23:59:59.999`);
-
-      if (date > endDate) {
-        return false;
-      }
-    }
-
-    return true;
-  }
 }

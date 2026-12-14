@@ -14,5 +14,4 @@ public interface IWorkService
         Guid id,
         UpdateWorkDto dto);
 
-    Task<bool> DeleteAsync(Guid id);
 }

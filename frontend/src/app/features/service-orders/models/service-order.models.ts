@@ -54,6 +54,7 @@ export enum ServiceOrderAttachmentType {
 
 export interface ServiceOrder {
   id: string;
+  createdAt: string;
   number: string;
   purchaseRequestId: string;
   purchaseRequestNumber: string;

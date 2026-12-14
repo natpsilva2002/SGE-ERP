@@ -4,6 +4,9 @@
     <h1>{{ quotation()?.number || 'Cotacao' }}</h1>
   </div>
   <a routerLink="/app/cotacoes">Voltar</a>
+  @if (quotation(); as workflowRecord) {
+    <app-workflow-actions type="cotacoes" [recordId]="workflowRecord.id" [hidden]="workflowRecord.isHidden" (visibilityChanged)="setVisibility($event)" [canRemove]="generatedOrders().length === 0" [canReturn]="generatedOrders().length === 0"></app-workflow-actions>
+  }
 </section>
 
 <div *ngIf="loading()" class="state">Carregando cotacao...</div>
@@ -291,9 +294,9 @@
         <div class="budget-attachments">
           <strong>Anexos do orçamento</strong>
           <div *ngFor="let attachment of attachmentsForSupplier(budget.supplierId)" class="card-actions">
-            <span>{{ attachment.originalFileName }}</span>
+            <span>{{ attachment.originalFileName }} · {{ attachment.isCurrent ? 'Vigente' : 'Histórico' }}</span>
             <button type="button" class="secondary" (click)="downloadQuotationAttachment(attachment)">Baixar</button>
-            <button *ngIf="canManageDraft()" type="button" class="danger" (click)="deleteQuotationAttachment(attachment)">Excluir</button>
+            <button *ngIf="canAddAttachments() && attachment.isCurrent" type="button" class="danger" (click)="deleteQuotationAttachment(attachment)">Remover</button>
           </div>
           <div *ngIf="canAddAttachments()" class="card-actions">
             <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onBudgetFilesSelected(budget.supplierId, $event)">
@@ -303,7 +306,7 @@
                 <button type="button" class="secondary" (click)="removeSelectedBudgetFile(fileIndex)">Remover</button>
               </div>
             </div>
-            <button type="button" [disabled]="saving() || selectedBudgetSupplierId() !== budget.supplierId || selectedBudgetFiles().length !== 1" (click)="uploadBudgetAttachments(budget.supplierId)">Anexar arquivo</button>
+            <button type="button" [disabled]="saving() || selectedBudgetSupplierId() !== budget.supplierId || selectedBudgetFiles().length !== 1" (click)="uploadBudgetAttachments(budget.supplierId)">{{ currentBudgetAttachment(budget.supplierId) ? 'Substituir arquivo' : 'Anexar arquivo' }}</button>
           </div>
         </div>
 

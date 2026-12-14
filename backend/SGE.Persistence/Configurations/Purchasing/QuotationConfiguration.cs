@@ -15,6 +15,8 @@ public class QuotationConfiguration : IEntityTypeConfiguration<Quotation>
             .HasMaxLength(30)
             .IsRequired();
 
+        builder.HasIndex(x => x.PurchaseRequestId).IsUnique()
+            .HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(x => x.Number)
             .IsUnique();
 
@@ -30,6 +32,10 @@ public class QuotationConfiguration : IEntityTypeConfiguration<Quotation>
             .HasForeignKey(x => x.PurchaseRequestId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(x => x.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.FirstApprovedByUser)
             .WithMany()
             .HasForeignKey(x => x.FirstApprovedByUserId)

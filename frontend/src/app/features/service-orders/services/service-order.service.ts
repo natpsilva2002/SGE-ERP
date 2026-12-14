@@ -34,10 +34,12 @@ export class ServiceOrderService {
     return this.http.get<ServiceOrder[]>(`${this.apiUrl}/ServiceOrder`);
   }
 
-  export(search: string, status: ServiceOrderExecutionStatus | null): Observable<Blob> {
+  export(search: string, status: ServiceOrderExecutionStatus | null, startDate = '', endDate = ''): Observable<Blob> {
     let params = new HttpParams();
     if (search.trim()) params = params.set('search', search.trim());
     if (status !== null) params = params.set('status', String(status));
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
 
     return this.http.get(`${this.apiUrl}/ServiceOrder/export`, {
       params,

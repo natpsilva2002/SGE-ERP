@@ -1,3 +1,7 @@
+import { AppRoles } from '../../../../core/auth/app-roles';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { matchesDateRange, recentPeriod } from '../../../../shared/workflow/list-period';
+import { DeletedRecordsComponent } from '../../../../shared/workflow/deleted-records.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -12,17 +16,23 @@ import { QuotationService } from '../../services/quotation.service';
 @Component({
   selector: 'app-quotation-list',
   standalone: true,
-  imports: [DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
+  imports: [DeletedRecordsComponent, DatePipe, NgFor, NgIf, ReactiveFormsModule, RouterLink],
   templateUrl: './quotation-list.component.html',
   styleUrl: './quotation-list.component.css'
 })
 export class QuotationListComponent implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly service = inject(QuotationService);
+
+  readonly canViewDeleted = this.authService.hasRole([AppRoles.Admin]);
+  readonly view = signal<'main' | 'hidden' | 'deleted'>('main');
+  readonly periods = [7, 15, 30];
+  private readonly defaultPeriod = recentPeriod(30);
 
   readonly searchControl = new FormControl('', { nonNullable: true });
   readonly statusControl = new FormControl<number | 'all'>('all', { nonNullable: true });
-  readonly startDateControl = new FormControl('', { nonNullable: true });
-  readonly endDateControl = new FormControl('', { nonNullable: true });
+  readonly startDateControl = new FormControl(this.defaultPeriod.start, { nonNullable: true });
+  readonly endDateControl = new FormControl(this.defaultPeriod.end, { nonNullable: true });
   readonly statusOptions = quotationStatusOptions;
 
   readonly quotations = signal<Quotation[]>([]);
@@ -46,16 +56,28 @@ export class QuotationListComponent implements OnInit {
         quotation.observation
       ].join(' ').toLowerCase();
 
-      const matchesDate = this.matchesDateRange(
+      const matchesDate = matchesDateRange(
         quotation.quotationDate,
         this.startDateControl.value,
         this.endDateControl.value);
 
-      return (!search || text.includes(search)) &&
+      return Boolean(quotation.isHidden) === (this.view() === 'hidden') &&
+        (!search || text.includes(search)) &&
         (status === 'all' || quotation.status === status) &&
         matchesDate;
     });
   });
+
+  setPeriod(days: number): void {
+    const period = recentPeriod(days);
+    this.startDateControl.setValue(period.start);
+    this.endDateControl.setValue(period.end);
+  }
+
+  isPeriod(days: number): boolean {
+    const period = recentPeriod(days);
+    return this.startDateControl.value === period.start && this.endDateControl.value === period.end;
+  }
 
   ngOnInit(): void {
     this.load();
@@ -113,29 +135,4 @@ export class QuotationListComponent implements OnInit {
     return this.purchaseRequests().find((request) => request.id === id);
   }
 
-  private matchesDateRange(value: string, start: string, end: string): boolean {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return true;
-    }
-
-    if (start) {
-      const startDate = new Date(`${start}T00:00:00`);
-
-      if (date < startDate) {
-        return false;
-      }
-    }
-
-    if (end) {
-      const endDate = new Date(`${end}T23:59:59.999`);
-
-      if (date > endDate) {
-        return false;
-      }
-    }
-
-    return true;
-  }
 }

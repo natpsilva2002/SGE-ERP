@@ -496,6 +496,10 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsInactive")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
@@ -764,6 +768,10 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("IssueDate")
@@ -789,6 +797,7 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<int>("PaymentStatus")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<Guid>("QuotationId")
@@ -807,6 +816,7 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<Guid>("SupplierId")
@@ -905,6 +915,7 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<string>("Number")
@@ -930,6 +941,7 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<int>("Type")
@@ -1016,6 +1028,10 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Number")
@@ -1040,6 +1056,7 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -1050,12 +1067,16 @@ namespace SGE.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedBy");
+
                     b.HasIndex("FirstApprovedByUserId");
 
                     b.HasIndex("Number")
                         .IsUnique();
 
-                    b.HasIndex("PurchaseRequestId");
+                    b.HasIndex("PurchaseRequestId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = FALSE");
 
                     b.HasIndex("SecondApprovedByUserId");
 
@@ -1066,6 +1087,12 @@ namespace SGE.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedByUserId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ContentType")
@@ -1080,6 +1107,9 @@ namespace SGE.Persistence.Migrations
 
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
@@ -1100,11 +1130,13 @@ namespace SGE.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("QuotationId");
-
                     b.HasIndex("SupplierId");
 
                     b.HasIndex("UploadedByUserId");
+
+                    b.HasIndex("QuotationId", "SupplierId")
+                        .IsUnique()
+                        .HasFilter("\"IsCurrent\" = TRUE");
 
                     b.ToTable("QuotationAttachments", (string)null);
                 });
@@ -1481,12 +1513,14 @@ namespace SGE.Persistence.Migrations
                         .HasColumnType("numeric(18,4)");
 
                     b.Property<int>("ExecutionStatus")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<int?>("InstallmentCount")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<string>("Number")
@@ -1537,7 +1571,8 @@ namespace SGE.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PurchaseRequestId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = FALSE");
 
                     b.HasIndex("SupplierId");
 
@@ -1786,6 +1821,55 @@ namespace SGE.Persistence.Migrations
                     b.HasIndex("UploadedByUserId");
 
                     b.ToTable("ServiceOrderPaymentAttachments", (string)null);
+                });
+
+            modelBuilder.Entity("SGE.Domain.Entities.Purchasing.WorkflowReturn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId", "CreatedAt");
+
+                    b.ToTable("WorkflowReturns");
                 });
 
             modelBuilder.Entity("SGE.Domain.Entities.Administration.User", b =>
@@ -2039,6 +2123,11 @@ namespace SGE.Persistence.Migrations
 
             modelBuilder.Entity("SGE.Domain.Entities.Purchasing.Quotation", b =>
                 {
+                    b.HasOne("SGE.Domain.Entities.Administration.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SGE.Domain.Entities.Administration.User", "FirstApprovedByUser")
                         .WithMany()
                         .HasForeignKey("FirstApprovedByUserId")
@@ -2054,6 +2143,8 @@ namespace SGE.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SecondApprovedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
 
                     b.Navigation("FirstApprovedByUser");
 

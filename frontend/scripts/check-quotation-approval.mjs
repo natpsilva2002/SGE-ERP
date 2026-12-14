@@ -110,6 +110,7 @@ for (const count of [3, 1]) {
     const allowed = [QuotationStatus.Draft, QuotationStatus.WaitingApproval, QuotationStatus.WaitingSecondApproval].includes(status);
     assert.equal(component.canAddAttachments(), allowed);
     assert.equal(component.canManageDraft(), status === QuotationStatus.Draft);
+    component.selectedBudgetSupplierId.set('supplier');
     component.selectedBudgetFiles.set([{ name: 'budget.pdf' }]);
     const callsBeforeUpload = calls.length;
     component.uploadBudgetAttachments('supplier');
@@ -126,15 +127,19 @@ for (const count of [3, 1]) {
   component.onBudgetFilesSelected('supplier', { target: input });
   assert.equal(input.value, '');
   assert.equal(component.selectedBudgetFiles().length, 0);
-  component.quotation.set({ ...component.quotation(), attachments: [{ id: 'old', supplierId: 'another-supplier' }] });
-  assert.equal(component.canAddAttachments(), false);
+  component.quotation.set({ ...component.quotation(), attachments: [{ id: 'old', supplierId: 'another-supplier', isCurrent: true }] });
+  assert.equal(component.canAddAttachments(), true);
+  component.selectedBudgetSupplierId.set('supplier');
   component.selectedBudgetFiles.set([{ name: 'new.pdf' }]);
   component.uploadBudgetAttachments('supplier');
-  assert.equal(calls.length, beforeMultiple);
-  // Historical quotations with more than one attachment remain readable and cannot grow.
-  component.quotation.set({ ...component.quotation(), attachments: [...component.quotation().attachments, { id: 'old-2', supplierId: 'supplier' }] });
-  assert.equal(component.canAddAttachments(), false);
-  assert.equal(component.attachmentsForSupplier('supplier').length, 1);
+  assert.equal(calls.length, beforeMultiple + 1);
+  component.quotation.set({ ...component.quotation(), attachments: [
+    ...component.quotation().attachments,
+    { id: 'current', supplierId: 'supplier', isCurrent: true },
+    { id: 'previous', supplierId: 'supplier', isCurrent: false }
+  ] });
+  assert.equal(component.currentBudgetAttachment('supplier').id, 'current');
+  assert.equal(component.attachmentsForSupplier('supplier').length, 2);
   component.quotation.set({ ...component.quotation(), attachments: [] });
   for (const profile of [AppRoles.Buyer, AppRoles.Warehouse, AppRoles.Finance]) {
     role = profile;
@@ -158,6 +163,7 @@ const registrationInjector = Injector.create({ providers: [
   } },
   { provide: AuthService, useValue: { hasRole: () => true } },
   { provide: AdministrationService, useValue: {} },
+  { provide: ConfirmService, useValue: { confirm: () => of(true) } },
   { provide: UnitOfMeasureService, useValue: {} },
   { provide: ToastService, useValue: { success: () => {}, error: message => supplierErrors.push(message) } }
 ] });

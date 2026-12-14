@@ -65,12 +65,14 @@ public class PurchaseOrderController : ControllerBase
         [FromQuery] int? status = null,
         [FromQuery] DateTime? startDate = null,
         [FromQuery] DateTime? endDate = null,
-        [FromQuery] string? receivingTab = null)
+        [FromQuery] string? receivingTab = null,
+        [FromQuery] bool hidden = false)
     {
         var orders = (await _service.GetAllAsync()).Where(order =>
             (!status.HasValue || (Enum.IsDefined(typeof(PurchaseOrderStatus), status.Value) && order.Status == (PurchaseOrderStatus)status.Value)) &&
-            (!startDate.HasValue || order.IssueDate >= startDate.Value.Date) &&
-            (!endDate.HasValue || order.IssueDate <= endDate.Value.Date.AddDays(1).AddTicks(-1)) &&
+            order.IsHidden == hidden &&
+            (!startDate.HasValue || order.IssueDate >= startDate.Value.ToUniversalTime()) &&
+            (!endDate.HasValue || order.IssueDate < endDate.Value.ToUniversalTime()) &&
             MatchesSearch(order, search) &&
             MatchesReceivingTab(order, receivingTab));
 

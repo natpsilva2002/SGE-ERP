@@ -10,6 +10,9 @@ public class QuotationAttachmentConfiguration : IEntityTypeConfiguration<Quotati
     {
         builder.ToTable("QuotationAttachments");
         builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.QuotationId, x.SupplierId })
+            .IsUnique()
+            .HasFilter("\"IsCurrent\" = TRUE");
         builder.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired();
         builder.Property(x => x.FilePath).HasMaxLength(500).IsRequired();
         builder.Property(x => x.ContentType).HasMaxLength(120).IsRequired();

@@ -15,7 +15,8 @@ public class Work : BaseSoftDeleteEntity
 
     public DateTime? EndDate { get; private set; }
 
-    public bool IsActive => !IsDeleted;
+    public bool IsInactive { get; private set; }
+    public bool IsActive => !IsInactive && !IsDeleted;
 
     public Company? Company { get; private set; }
 
@@ -45,21 +46,20 @@ public class Work : BaseSoftDeleteEntity
     public void Update(
         string code,
         string name,
-        string? description)
+        string? description,
+        DateTime? startDate = null)
     {
         Code = code;
         Name = name;
         Description = description;
+        if (startDate.HasValue) StartDate = startDate.Value;
     }
 
     public void SetActive(bool isActive)
     {
-        IsDeleted = !isActive;
-        DeletedAt = isActive ? null : DeletedAt ?? DateTime.UtcNow;
+        if (IsDeleted)
+            throw new InvalidOperationException("Esta obra foi excluída.");
+        IsInactive = !isActive;
     }
 
-    public void Deactivate()
-    {
-        SetActive(false);
-    }
 }

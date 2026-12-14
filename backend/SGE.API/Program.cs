@@ -164,6 +164,7 @@ builder.Services.AddScoped<IServiceMeasurementRepository, ServiceMeasurementRepo
 builder.Services.AddScoped<IServiceOrderPaymentRepository, ServiceOrderPaymentRepository>();
 builder.Services.AddScoped<IServiceAdvancePaymentRequestRepository, ServiceAdvancePaymentRequestRepository>();
 builder.Services.AddScoped<IServiceOrderAttachmentRepository, ServiceOrderAttachmentRepository>();
+builder.Services.AddScoped<IWorkflowRepository, WorkflowRepository>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 builder.Services.AddScoped<IWorkCostsRepository, WorkCostsRepository>();
 
