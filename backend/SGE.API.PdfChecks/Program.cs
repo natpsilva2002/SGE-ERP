@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -45,8 +46,12 @@ builder.Services.AddControllers().AddApplicationPart(typeof(PurchaseOrderControl
 builder.Services.AddAuthentication("PdfCheckIdentity").AddScheme<AuthenticationSchemeOptions, PdfCheckIdentity>("PdfCheckIdentity", _ => { });
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IPurchaseOrderPdfService>(pdfService);
-builder.Services.AddSingleton(PdfStub<IPurchaseOrderService>.Create((name, values) => name == "GetByIdAsync"
-    ? Task.FromResult<PurchaseOrderDto?>((Guid)values![0]! == order.Id ? order : null) : throw new Exception("Unexpected order mutation.")));
+builder.Services.AddSingleton(PdfStub<IPurchaseOrderService>.Create((name, values) => name switch
+{
+    "GetByIdAsync" => Task.FromResult<PurchaseOrderDto?>((Guid)values![0]! == order.Id ? order : null),
+    "GetAllAsync" => Task.FromResult<IEnumerable<PurchaseOrderDto>>([order]),
+    _ => throw new Exception("Unexpected order mutation.")
+}));
 builder.Services.AddSingleton(PdfStub<IReceiptService>.Create((_, _) => throw new Exception("Receipts must not be used.")));
 builder.Services.AddSingleton(PdfStub<IPaymentService>.Create((_, _) => throw new Exception("Payments must not be used.")));
 builder.Services.AddSingleton(PdfStub<ICurrentUserService>.Create((_, _) => throw new Exception("User data must not be used.")));
@@ -64,6 +69,23 @@ client.DefaultRequestHeaders.Remove("Check-Role");
 foreach (var role in AppRoles.OfficialRoles)
 {
     client.DefaultRequestHeaders.Add("Check-Role", role);
+    using var list = await client.GetAsync("/api/PurchaseOrder");
+    using var detail = await client.GetAsync($"/api/PurchaseOrder/{order.Id}");
+    Require(list.StatusCode == HttpStatusCode.OK && detail.StatusCode == HttpStatusCode.OK,
+        $"authorized {role} must list and open the OC");
+    using var data = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
+    Require(data.RootElement.GetProperty("id").GetGuid() == order.Id && data.RootElement.GetProperty("items").GetArrayLength() == 1,
+        "operational detail remains complete enough to open the order");
+    Require(data.RootElement.TryGetProperty("totalValue", out _) == (role is AppRoles.Admin or AppRoles.Finance),
+        "opening the order must preserve financial data restrictions");
+    if (role is AppRoles.Buyer or AppRoles.Warehouse)
+    {
+        foreach (var action in new[] { "approve", "approve-payment", "pay" })
+        {
+            using var blocked = await client.PostAsync($"/api/PurchaseOrder/{order.Id}/{action}", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            Require(blocked.StatusCode == HttpStatusCode.Forbidden, $"{role} cannot perform restricted {action}");
+        }
+    }
     using var response = await client.GetAsync(path);
     Require(response.StatusCode == HttpStatusCode.OK, $"authorized {role} must download the OC");
     Require(response.Content.Headers.ContentType?.MediaType == "application/pdf", "download content type");
@@ -83,6 +105,7 @@ foreach (var status in Enum.GetValues<PurchaseOrderStatus>())
 using (var missing = await client.GetAsync($"/api/PurchaseOrder/{Guid.Empty}/pdf")) Require(missing.StatusCode == HttpStatusCode.NotFound, "missing order must return 404");
 await app.StopAsync();
 Console.WriteLine("PASS: actual HTTP OC download returns 200, application/pdf and attachment filename for all four official profiles.");
+Console.WriteLine("PASS: all four profiles can list and open orders; Compras/Almoxarife remain blocked from approvals/payments and financial data.");
 Console.WriteLine("PASS: valid PDF, 401/403, missing order 404 and original status restrictions; no database or file storage accessed.");
 
 static void Require(bool value, string message) { if (!value) throw new Exception(message); }
