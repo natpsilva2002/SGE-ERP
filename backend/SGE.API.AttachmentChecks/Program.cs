@@ -127,7 +127,12 @@ builder.Services.AddAuthentication("AuditIdentity").AddScheme<AuthenticationSche
 builder.Services.AddSingleton(so);builder.Services.AddSingleton(measurements);builder.Services.AddSingleton(amendments);builder.Services.AddSingleton(payments);builder.Services.AddSingleton(receipts);builder.Services.AddSingleton(quotations);
 builder.Services.AddSingleton<IFileStorage>(storage);builder.Services.AddSingleton<ICurrentUserService>(new AuditUser());builder.Services.AddSingleton<ExcelExportService>();
 builder.Services.AddSingleton(AuditStub<IServiceOrderPdfService>.Make((_,_)=>throw new Exception("PDF service not needed")));
-await using var app=builder.Build();app.UseAuthentication();app.UseAuthorization();app.MapControllers();await app.StartAsync();
+await using var app=builder.Build();
+app.Use(async (context,next)=> {
+ try {await next();}
+ catch(Exception error) {Console.Error.WriteLine("ATTACHMENT_CHECK_SERVER_FAILURE: "+error);throw;}
+});
+app.UseAuthentication();app.UseAuthorization();app.MapControllers();await app.StartAsync();
 using var client=new HttpClient{BaseAddress=new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single())};
 var finance=new[]{AppRoles.Finance,AppRoles.Admin};
 var flows=new[]{

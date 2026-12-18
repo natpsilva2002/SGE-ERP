@@ -16,7 +16,8 @@ import assert from 'node:assert/strict';
 import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext, createComponent, provideZonelessChangeDetection } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { AttachmentPreviewDialogComponent, previewKind } from './src/app/shared/attachments/attachment-preview-dialog.component';
 import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -82,6 +83,16 @@ transport.receive('po',{items:[{purchaseOrderItemId:'item',quantityReceived:1}],
 assert.equal(multipart.data.get('invoiceFile').name,'nf.pdf');assert.equal(JSON.parse(multipart.data.get('payload')).items[0].quantityReceived,1);
 success.push('NF: MIME vazio/generico, vazio/extensao invalida e transporte multipart verificados.');
 assert.equal(quote.canManageDraft(),false);
+// Modal lifecycle, image zoom, download-only and authorization failure.
+assert.equal(previewKind('document.PDF'),'pdf');assert.equal(previewKind('foto.png'),'image');assert.equal(previewKind('planilha.xlsx'),'download');
+let revoked=[];URL.createObjectURL=()=> 'blob:synthetic-preview';URL.revokeObjectURL=url=>revoked.push(url);
+function preview(fileName,load){return runInInjectionContext(Injector.create({providers:[{provide:MAT_DIALOG_DATA,useValue:{fileName,load}}]}),()=>new AttachmentPreviewDialogComponent());}
+const image=preview('foto.png',()=>of(new Blob(['synthetic image'])));image.ngAfterViewInit();assert.equal(image.loading(),false);assert.equal(image.imageUrl(),'blob:synthetic-preview');image.changeZoom(.25);assert.equal(image.zoom(),1.25);image.fit();assert.equal(image.zoom(),1);image.ngOnDestroy();assert.equal(image.blob,null);assert.ok(revoked.includes('blob:synthetic-preview'));
+const office=preview('planilha.xlsx',()=>of(new Blob(['synthetic file'])));office.ngAfterViewInit();assert.equal(office.kind,'download');assert.ok(office.blob);office.ngOnDestroy();
+const denied=preview('private.pdf',failure);denied.ngAfterViewInit();assert.equal(denied.blob,null);assert.equal(denied.loading(),false);assert.match(denied.error(),/acesso/);denied.ngOnDestroy();
+success.push('Modal: formatos, zoom de imagem, limpeza do blob, fallback Office e erro de acesso.');
+const invalidInput={files:[{name:'bad.exe',size:10}],value:'bad.exe'};so.selectedPaymentAttachmentFiles.set([file]);so.onPaymentAttachmentFilesSelected({target:invalidInput});assert.equal(so.selectedPaymentAttachmentFiles().length,0);
+success.push('Selecao invalida nao envia silenciosamente um arquivo selecionado antes.');
 console.log(JSON.stringify({passed:success.map(x=>typeof x==='string'?x:x.id)},null,2));
 `},bundle:true,platform:'node',format:'esm',packages:'external',write:false,tsconfig:join(root,'tsconfig.json'),plugins:[{name:'audit-templates',setup(builder){builder.onLoad({filter:/\.component\.ts$/},async({path})=>{if(basename(path)==='workflow-actions.component.ts')return{contents:"import {Component,Input,Output,EventEmitter} from '@angular/core';@Component({selector:'app-workflow-actions',standalone:true,template:''})export class WorkflowActionsComponent{@Input()type;@Input()recordId;@Input()hidden;@Input()canRemove;@Input()canReturn;@Output()visibilityChanged=new EventEmitter();}",loader:'ts'};let contents=await readFile(path,'utf8');for(const match of [...contents.matchAll(/templateUrl:\s*'([^']+)'/g)])contents=contents.replace(match[0],'template:'+JSON.stringify(await readFile(resolve(dirname(path),match[1]),'utf8')));contents=contents.replace(/styleUrl:\s*'[^']+'/g,'styles:[]');return{contents,loader:'ts'};});}}]});
 const target=join(temp,'audit.mjs');await writeFile(target,result.outputFiles[0].contents);await import(pathToFileURL(target).href);dom.window.close();

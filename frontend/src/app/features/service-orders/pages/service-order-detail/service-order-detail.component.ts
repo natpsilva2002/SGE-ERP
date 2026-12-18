@@ -396,8 +396,11 @@ export class ServiceOrderDetailComponent implements OnInit {
   onPaymentAttachmentFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
+    this.selectedPaymentAttachmentFiles.set([]);
     if (this.validateDocumentFiles(files)) {
       this.selectedPaymentAttachmentFiles.set(files);
+    } else {
+      input.value = '';
     }
   }
 
@@ -408,8 +411,11 @@ export class ServiceOrderDetailComponent implements OnInit {
   onMeasurementAttachmentFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
+    this.selectedMeasurementAttachmentFiles.set([]);
     if (this.validateDocumentFiles(files)) {
       this.selectedMeasurementAttachmentFiles.set(files);
+    } else {
+      input.value = '';
     }
   }
 
