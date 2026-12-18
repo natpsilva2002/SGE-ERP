@@ -707,3 +707,5 @@ textarea {
     display: grid;
   }
 }
+
+.saved-record-fields { display: contents; }

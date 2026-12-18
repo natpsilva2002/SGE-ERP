@@ -62,6 +62,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
   readonly receipts = signal<Receipt[]>([]);
   readonly payments = signal<Payment[]>([]);
   readonly selectedPaymentFiles = signal<File[]>([]);
+  readonly pendingPaymentAttachmentId = signal<string | null>(null);
   readonly selectedInvoiceFile = signal<File | null>(null);
 
   readonly paymentMethods = [
@@ -266,6 +267,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
   }
 
   openPaymentDialog(order: PurchaseOrder): void {
+    this.pendingPaymentAttachmentId.set(null);
     this.selectedPaymentFiles.set([]);
     this.paymentForm.reset({
       amount: order.amountPending,
@@ -282,12 +284,17 @@ export class PurchaseOrderDetailComponent implements OnInit {
     }
 
     this.showPaymentDialog.set(false);
+    this.pendingPaymentAttachmentId.set(null);
     this.selectedPaymentFiles.set([]);
   }
 
   onPaymentFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
+    if (files.reduce((sum, file) => sum + file.size, 0) > 70 * 1024 * 1024) {
+      this.toast.error('Os anexos devem somar no maximo 70 MB por envio.');
+      this.selectedPaymentFiles.set([]); input.value = ''; return;
+    }
     const invalid = files.find((file) => !this.validAttachmentFile(file));
     if (invalid) {
       this.toast.error('Anexos devem ser PDF, JPG, JPEG, PNG, DOC, DOCX, XLS ou XLSX, com ate 10 MB cada.');
@@ -303,24 +310,19 @@ export class PurchaseOrderDetailComponent implements OnInit {
   }
 
   submitPayment(order: PurchaseOrder): void {
-    if (this.saving()) {
+    if (this.saving() || !this.showPaymentDialog()) return;
+    if (this.pendingPaymentAttachmentId()) {
+      this.uploadPendingPaymentAttachments();
       return;
     }
-
     this.paymentForm.markAllAsTouched();
-
     const amount = this.paymentForm.controls.amount.value;
     const paymentMethod = this.paymentForm.controls.paymentMethod.value;
-
-    if (this.paymentForm.invalid ||
-      amount === null ||
-      amount <= 0 ||
-      amount > order.amountPending ||
-      paymentMethod === null) {
+    if (this.paymentForm.invalid || amount === null || amount <= 0 ||
+        amount > order.amountPending || paymentMethod === null) {
       this.toast.error('Informe um pagamento valido dentro do saldo pendente.');
       return;
     }
-
     this.saving.set(true);
     this.service.pay(order.id, {
       amount,
@@ -328,27 +330,36 @@ export class PurchaseOrderDetailComponent implements OnInit {
       paymentMethod,
       observation: this.paymentForm.controls.observation.value || null
     }).subscribe({
-        next: (payment) => {
-          const files = this.selectedPaymentFiles();
-          if (files.length) {
-            this.service.uploadPaymentAttachments(payment.id, files).pipe(finalize(() => this.saving.set(false))).subscribe({
-              next: () => this.finishPaymentRegistration(),
-              error: (error) => this.toast.error(getApiErrorMessage(error))
-            });
-            return;
-          }
-          this.finishPaymentRegistration();
-        },
-        error: (error) => { this.saving.set(false); this.toast.error(getApiErrorMessage(error)); }
-      });
+      next: payment => {
+        this.pendingPaymentAttachmentId.set(payment.id);
+        this.uploadPendingPaymentAttachments();
+      },
+      error: error => { this.saving.set(false); this.toast.error(getApiErrorMessage(error)); }
+    });
+  }
+
+  private uploadPendingPaymentAttachments(): void {
+    const id = this.pendingPaymentAttachmentId();
+    if (!id) return;
+    const files = this.selectedPaymentFiles();
+    if (!files.length) { this.finishPaymentRegistration(); return; }
+    this.saving.set(true);
+    this.service.uploadPaymentAttachments(id, files).pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => this.finishPaymentRegistration(),
+      error: () => {
+        this.load();
+        this.toast.error('Pagamento registrado. Nao foi possivel enviar os anexos. Tente enviar novamente; o pagamento nao sera repetido.');
+      }
+    });
   }
 
   private finishPaymentRegistration(): void {
-          this.saving.set(false);
-          this.toast.success('Pagamento registrado.');
-          this.showPaymentDialog.set(false);
-          this.selectedPaymentFiles.set([]);
-          this.load();
+    this.saving.set(false);
+    this.toast.success('Pagamento registrado.');
+    this.showPaymentDialog.set(false);
+    this.pendingPaymentAttachmentId.set(null);
+    this.selectedPaymentFiles.set([]);
+    this.load();
   }
 
   canManagePaymentAttachments(): boolean {
@@ -424,6 +435,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
   }
 
   submitReceipt(order: PurchaseOrder): void {
+    if (this.saving()) return;
     this.receiptForm.markAllAsTouched();
 
     const globalObservation = this.receiptForm.controls.observation.value.trim();
@@ -640,11 +652,12 @@ export class PurchaseOrderDetailComponent implements OnInit {
     const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png'];
     const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
 
+    if (file.size === 0) return 'A Nota Fiscal anexada esta vazia.';
     if (file.size > 10 * 1024 * 1024) {
       return 'A nota fiscal deve ter no maximo 10 MB.';
     }
 
-    if (!allowedExtensions.includes(extension) || !allowedTypes.includes(file.type)) {
+    if (!allowedExtensions.includes(extension) || (!!file.type && file.type !== 'application/octet-stream' && !allowedTypes.includes(file.type.toLowerCase()))) {
       return 'Apenas arquivos PDF, JPG, JPEG ou PNG sao permitidos para nota fiscal.';
     }
 

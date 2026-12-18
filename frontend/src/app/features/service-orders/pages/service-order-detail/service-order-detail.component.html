@@ -112,7 +112,7 @@
         <div class="amendment-files" *ngIf="amendment.attachments.length">
           <div *ngFor="let attachment of amendment.attachments"><span>{{ attachment.originalFileName }}</span><button type="button" class="secondary" (click)="downloadAmendmentAttachment(order, amendment, attachment)">Baixar</button><button *ngIf="canEditAmendment(amendment)" type="button" class="danger" (click)="deleteAmendmentAttachment(order, amendment, attachment.id)">Remover</button></div>
         </div>
-        <label *ngIf="canEditAmendment(amendment)" class="amendment-upload"><span>Adicionar documentos (PDF, imagens ou Office; até 10 MB por arquivo)</span><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="uploadAmendmentAttachments(order, amendment, $event)"></label>
+        <label *ngIf="canEditAmendment(amendment)" class="amendment-upload"><span>Adicionar documentos (PDF, imagens ou Office; até 10 MB por arquivo e 70 MB por envio)</span><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="uploadAmendmentAttachments(order, amendment, $event)"></label>
         <div class="measurement-actions" *ngIf="canEditAmendment(amendment) || canDecideAmendment(amendment)">
           <button *ngIf="canEditAmendment(amendment)" type="button" class="secondary" (click)="editAmendment(amendment)">Editar rascunho</button>
           <button *ngIf="canSubmitAmendment(amendment)" type="button" (click)="submitAmendment(order, amendment)" [disabled]="saving()">Enviar para aprovação</button>
@@ -511,7 +511,7 @@
               <strong>{{ payment.observation }}</strong>
             </div>
             <div class="measurement-attachments" *ngIf="payment.attachments?.length">
-              <span>Anexos do pagamento</span>
+              <span>Anexos do pagamento (10 MB por arquivo; 70 MB por envio)</span>
               <div *ngFor="let attachment of payment.attachments" class="attachment-row">
                 <strong>{{ attachment.originalFileName }}</strong>
                 <button type="button" class="secondary" (click)="downloadPaymentAttachment(order, payment, attachment)">Baixar</button>
@@ -756,7 +756,7 @@
           <strong>{{ payment.observation }}</strong>
         </div>
         <div class="measurement-attachments" *ngIf="payment.attachments?.length">
-          <span>Anexos do pagamento</span>
+          <span>Anexos do pagamento (10 MB por arquivo; 70 MB por envio)</span>
           <div *ngFor="let attachment of payment.attachments" class="attachment-row">
             <strong>{{ attachment.originalFileName }}</strong>
             <button type="button" class="secondary" (click)="downloadPaymentAttachment(order, payment, attachment)">Baixar</button>
@@ -993,6 +993,8 @@
         <strong>{{ money(availableBalanceForForm(order, editingMeasurement())) }}</strong>
       </p>
 
+      <p *ngIf="pendingMeasurementAttachmentId()" role="status">Registro salvo. Envie novamente apenas os anexos ou feche esta janela.</p>
+      <fieldset class="saved-record-fields" [disabled]="saving() || !!pendingMeasurementAttachmentId()">
       <label>
         <span>Data</span>
         <input type="date" formControlName="measurementDate">
@@ -1018,19 +1020,11 @@
         <textarea rows="3" formControlName="observation"></textarea>
       </label>
 
-      <div class="attachment-picker">
-        <strong>Anexos do pagamento</strong>
-        <span>PDF, JPG, JPEG, PNG, DOC, DOCX, XLS ou XLSX · maximo 10 MB por arquivo</span>
-        <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onPaymentAttachmentFilesSelected($event)">
-        <div *ngFor="let file of selectedPaymentAttachmentFiles(); let i = index" class="selected-file">
-          <span>{{ file.name }}</span>
-          <button type="button" class="secondary" (click)="removePaymentAttachmentFile(i)">Remover</button>
-        </div>
-      </div>
+      </fieldset>
 
       <div class="attachment-picker">
         <strong>Anexos da medicao</strong>
-        <span>PDF, JPG, JPEG, PNG, DOC, DOCX, XLS ou XLSX · maximo 10 MB por arquivo</span>
+        <span>PDF, JPG, JPEG, PNG, DOC, DOCX, XLS ou XLSX · maximo 10 MB por arquivo e 70 MB por envio</span>
         <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onMeasurementAttachmentFilesSelected($event)">
         <div *ngFor="let file of selectedMeasurementAttachmentFiles(); let i = index" class="selected-file">
           <span>{{ file.name }}</span>
@@ -1039,7 +1033,7 @@
       </div>
 
       <button type="submit" [disabled]="measurementForm.invalid || saving()">
-        {{ saving() ? 'Salvando...' : 'Salvar medicao' }}
+        {{ saving() ? 'Salvando...' : pendingMeasurementAttachmentId() ? 'Enviar anexos' : 'Salvar medicao' }}
       </button>
     </form>
   </div>
@@ -1056,6 +1050,8 @@
         <strong>{{ money(paymentAdvanceRequest()?.amountPending || order.availableMeasuredToPay) }}</strong>
       </p>
 
+      <p *ngIf="pendingPaymentAttachmentId()" role="status">Registro salvo. Envie novamente apenas os anexos ou feche esta janela.</p>
+      <fieldset class="saved-record-fields" [disabled]="saving() || !!pendingPaymentAttachmentId()">
       <label>
         <span>Valor pago</span>
         <input type="number" min="0.01" step="0.01" formControlName="amount">
@@ -1080,8 +1076,20 @@
         <textarea rows="3" formControlName="observation"></textarea>
       </label>
 
+      </fieldset>
+
+      <div class="attachment-picker">
+        <strong>Anexos do pagamento</strong>
+        <span>PDF, JPG, JPEG, PNG, DOC, DOCX, XLS ou XLSX · maximo 10 MB por arquivo e 70 MB por envio</span>
+        <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onPaymentAttachmentFilesSelected($event)">
+        <div *ngFor="let file of selectedPaymentAttachmentFiles(); let i = index" class="selected-file">
+          <span>{{ file.name }}</span>
+          <button type="button" class="secondary" (click)="removePaymentAttachmentFile(i)">Remover</button>
+        </div>
+      </div>
+
       <button type="submit" [disabled]="paymentForm.invalid || saving()">
-        {{ saving() ? 'Salvando...' : 'Registrar pagamento' }}
+        {{ saving() ? 'Salvando...' : pendingPaymentAttachmentId() ? 'Enviar anexos' : 'Registrar pagamento' }}
       </button>
     </form>
   </div>

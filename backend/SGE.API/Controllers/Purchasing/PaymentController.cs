@@ -53,7 +53,9 @@ public class PaymentController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]
-    [RequestSizeLimit(80 * 1024 * 1024)]
+    [ServiceFilter(typeof(AttachmentTransactionFilter))]
+    [RequestSizeLimit(AttachmentBatchLimits.RequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentBatchLimits.RequestBytes)]
     [HttpPost("{paymentId:guid}/attachments")]
     public async Task<ActionResult<PaymentDto>> UploadAttachments(Guid paymentId, [FromForm] List<IFormFile> files)
     {
@@ -61,6 +63,8 @@ public class PaymentController : ControllerBase
         try
         {
             if (files == null || files.Count == 0) return BadRequest(new { message = "Informe ao menos um arquivo." });
+            AttachmentBatchLimits.Validate(files);
+            foreach (var file in files) ValidateFile(file);
             foreach (var file in files)
                 ValidateFile(file);
 

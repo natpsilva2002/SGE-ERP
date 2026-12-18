@@ -18,6 +18,7 @@ try {
       contents: `
 import '@angular/compiler';
 import assert from 'node:assert/strict';
+import { MatDialog } from '@angular/material/dialog';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
@@ -51,6 +52,7 @@ for (const count of [3, 1]) {
   };
   const errors = [];
   const injector = Injector.create({ providers: [
+    { provide: MatDialog, useValue: { open() {} } },
     { provide: ActivatedRoute, useValue: {} },
     { provide: QuotationService, useValue: api },
     { provide: AuthService, useValue: { hasRole: roles => roles.includes(role), getCurrentUser: () => ({ id: userId }) } },

@@ -378,6 +378,8 @@
         Saldo pendente: <strong>{{ money(order.amountPending) }}</strong>
       </p>
 
+      <p *ngIf="pendingPaymentAttachmentId()" role="status">Registro salvo. Envie novamente apenas os anexos ou feche esta janela.</p>
+      <fieldset class="saved-record-fields" [disabled]="saving() || !!pendingPaymentAttachmentId()">
       <label>
         <span>Valor pago</span>
         <input type="number" min="0.01" step="0.01" formControlName="amount">
@@ -403,8 +405,10 @@
         <textarea rows="3" formControlName="observation"></textarea>
       </label>
 
+      </fieldset>
+
       <label>
-        <span>Anexos do pagamento</span>
+        <span>Anexos do pagamento (10 MB por arquivo; 70 MB por envio)</span>
         <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" (change)="onPaymentFilesSelected($event)">
         <div class="selected-files" *ngIf="selectedPaymentFiles().length">
           <div *ngFor="let file of selectedPaymentFiles(); let fileIndex = index">
@@ -416,7 +420,7 @@
 
       <div class="modal-actions">
         <button type="button" class="secondary" [disabled]="saving()" (click)="closePaymentDialog()">Cancelar</button>
-        <button type="submit" [disabled]="saving()">Registrar pagamento</button>
+        <button type="submit" [disabled]="saving()">{{ pendingPaymentAttachmentId() ? 'Enviar anexos' : 'Registrar pagamento' }}</button>
       </div>
     </form>
   </div>
@@ -467,7 +471,9 @@
 
       <label>
         <span>Arquivo da Nota Fiscal</span>
-        <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="onInvoiceFileSelected($event)">
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="onInvoiceFileSelected($event)" [disabled]="saving()">
+        <small>PDF, JPG, JPEG ou PNG; ate 10 MB. O arquivo sera enviado ao registrar o recebimento.</small>
+        <span *ngIf="selectedInvoiceFile()">{{ selectedInvoiceFile()?.name }}</span>
       </label>
 
       <label>

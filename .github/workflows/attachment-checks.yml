@@ -1,0 +1,63 @@
+name: Attachment regression checks
+on:
+  push:
+    branches: [main, codex/attachment-reliability]
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/attachment-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  attachments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sge_attachment_checks
+          POSTGRES_USER: attachment_checks
+          POSTGRES_PASSWORD: isolated_test_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U attachment_checks -d sge_attachment_checks"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend build
+        run: dotnet build backend/SGE.API/SGE.API.csproj -c Release
+      - name: Attachment HTTP, transaction and receipt checks
+        env:
+          SGE_ATTACHMENT_CHECKS_CONNECTION: Host=127.0.0.1;Port=5432;Database=sge_attachment_checks;Username=attachment_checks;Password=isolated_test_only
+        run: dotnet run --project backend/SGE.API.AttachmentChecks/SGE.API.AttachmentChecks.csproj -c Release
+      - name: Existing storage, quotation and PDF checks
+        run: |
+          dotnet run --project backend/SGE.API.StorageChecks/SGE.API.StorageChecks.csproj -c Release
+          dotnet run --project backend/SGE.API.QuotationChecks/SGE.API.QuotationChecks.csproj -c Release
+          dotnet run --project backend/SGE.API.PdfChecks/SGE.API.PdfChecks.csproj -c Release
+      - name: Synthetic PDF preview fixture
+        run: dotnet run --project backend/SGE.API.AttachmentChecks/SGE.API.AttachmentChecks.csproj -c Release --no-build -- --pdf-only --preview-fixture --fixture-dir=${{ github.workspace }}/frontend/.angular/attachment-preview-check
+      - name: Frontend build and regressions
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          node scripts/check-attachment-reliability.mjs
+          node scripts/check-pdf-preview.mjs
+          node scripts/check-quotation-approval.mjs
+          node scripts/check-purchase-order-access.mjs
+      - name: Production Linux images
+        run: |
+          docker build -f backend/Dockerfile -t sge-api:attachment-check .
+          docker build -f frontend/Dockerfile -t sge-web:attachment-check .

@@ -48,6 +48,7 @@ if (int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var railwayPort
 // ==========================================
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AttachmentTransactionFilter>();
 
 var allowedOrigins = builder.Environment.IsDevelopment()
     ? new[] { "http://localhost:4200", "http://127.0.0.1:4200" }

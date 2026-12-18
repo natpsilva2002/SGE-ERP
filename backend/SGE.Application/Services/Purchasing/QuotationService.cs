@@ -105,8 +105,8 @@ public class QuotationService : IQuotationService
         {
             var quotation = await _repository.GetByIdWithApprovalsAsync(quotationId);
             if (quotation == null) return false;
-            if (!quotation.CanAddAttachments)
-                throw new InvalidOperationException("Anexos só podem ser alterados enquanto a cotação estiver editável.");
+            if (quotation.Status != QuotationStatus.Draft || !quotation.CanAddAttachments)
+                throw new InvalidOperationException("O anexo so pode ser removido enquanto a cotacao estiver em elaboracao.");
             var attachment = quotation.Attachments.SingleOrDefault(x => x.Id == attachmentId && x.IsCurrent);
             if (attachment == null) return false;
             attachment.Archive(userId);

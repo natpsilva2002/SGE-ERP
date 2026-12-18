@@ -1,4 +1,6 @@
 import { WorkflowActionsComponent } from '../../../../shared/workflow/workflow-actions.component';
+import { MatDialog } from '@angular/material/dialog';
+import { AttachmentPreviewDialogComponent } from '../../../../shared/attachments/attachment-preview-dialog.component';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -73,6 +75,7 @@ export class QuotationDetailComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(MatDialog);
 
   readonly quotation = signal<Quotation | null>(null);
   readonly purchaseRequest = signal<PurchaseRequest | null>(null);
@@ -258,6 +261,17 @@ export class QuotationDetailComponent implements OnInit {
     }
   }
 
+  previewQuotationAttachment(attachment: QuotationAttachment): void {
+    const quotation = this.quotation();
+    if (!quotation) return;
+    this.dialog.open(AttachmentPreviewDialogComponent, {
+      width: '1100px', maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 24px)',
+      ariaLabel: 'Visualizar anexo ' + attachment.originalFileName,
+      data: { fileName: attachment.originalFileName,
+        load: () => this.service.downloadQuotationAttachment(quotation.id, attachment.id) }
+    });
+  }
+
   downloadQuotationAttachment(attachment: QuotationAttachment): void {
     const quotation = this.quotation();
     if (!quotation) return;
@@ -265,6 +279,7 @@ export class QuotationDetailComponent implements OnInit {
   }
 
   deleteQuotationAttachment(attachment: QuotationAttachment): void {
+    if (!this.canManageDraft() || !attachment.isCurrent || this.saving()) return;
     const quotation = this.quotation();
     if (!quotation) return;
     this.confirm.confirm({ title: 'Remover anexo vigente', message: 'O arquivo continuará disponível no histórico.', confirmLabel: 'Remover' }).pipe(take(1)).subscribe((confirmed) => {

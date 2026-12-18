@@ -222,7 +222,9 @@ public class ServiceOrderController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.Admin)]
-    [RequestSizeLimit(80 * 1024 * 1024)]
+    [ServiceFilter(typeof(AttachmentTransactionFilter))]
+    [RequestSizeLimit(AttachmentBatchLimits.RequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentBatchLimits.RequestBytes)]
     [HttpPost("{id:guid}/amendments/{amendmentId:guid}/attachments")]
     public async Task<ActionResult<ServiceOrderAmendmentDto>> UploadAmendmentAttachments(Guid id, Guid amendmentId, [FromForm] List<IFormFile> files)
     {
@@ -231,9 +233,10 @@ public class ServiceOrderController : ControllerBase
         {
             if (files == null || files.Count == 0) return BadRequest(new { message = "Informe ao menos um arquivo." });
             ServiceOrderAmendmentDto? result = null;
+            AttachmentBatchLimits.Validate(files);
+            foreach (var file in files) ValidateDocumentFile(file);
             foreach (var file in files)
             {
-                ValidateDocumentFile(file);
                 var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 await using var stream = file.OpenReadStream();
                 var key = await _fileStorage.UploadAsync(stream, $"service-orders/{id:N}/amendments/{amendmentId:N}", extension, GetContentType(extension), HttpContext.RequestAborted, file.Length);
@@ -467,6 +470,9 @@ public class ServiceOrderController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]
+    [ServiceFilter(typeof(AttachmentTransactionFilter))]
+    [RequestSizeLimit(AttachmentBatchLimits.RequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentBatchLimits.RequestBytes)]
     [HttpPost("{id:guid}/attachments")]
     public async Task<ActionResult<ServiceOrderDto>> UploadAttachments(
         Guid id,
@@ -477,14 +483,15 @@ public class ServiceOrderController : ControllerBase
 
         try
         {
-            if (files.Count == 0)
+            if (files == null || files.Count == 0)
                 return BadRequest(new { message = "Informe pelo menos um arquivo." });
 
             ServiceOrderDto? serviceOrder = null;
 
+            AttachmentBatchLimits.Validate(files);
+            foreach (var file in files) ValidateAttachmentFile(file);
             foreach (var file in files)
             {
-                ValidateAttachmentFile(file);
 
                 var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 await using var stream = file.OpenReadStream();
@@ -558,7 +565,9 @@ public class ServiceOrderController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]
-    [RequestSizeLimit(80 * 1024 * 1024)]
+    [ServiceFilter(typeof(AttachmentTransactionFilter))]
+    [RequestSizeLimit(AttachmentBatchLimits.RequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentBatchLimits.RequestBytes)]
     [HttpPost("{id:guid}/payments/{paymentId:guid}/attachments")]
     public async Task<ActionResult<ServiceOrderDto>> UploadPaymentAttachments(
         Guid id, Guid paymentId, [FromForm] List<IFormFile> files)
@@ -570,9 +579,10 @@ public class ServiceOrderController : ControllerBase
                 return BadRequest(new { message = "Informe ao menos um arquivo." });
 
             ServiceOrderDto? serviceOrder = null;
+            AttachmentBatchLimits.Validate(files);
+            foreach (var file in files) ValidateDocumentFile(file);
             foreach (var file in files)
             {
-                ValidateDocumentFile(file);
                 var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 await using var stream = file.OpenReadStream();
                 var key = await _fileStorage.UploadAsync(stream, $"service-orders/{id:N}/payments/{paymentId:N}/attachments", extension, GetContentType(extension), HttpContext.RequestAborted, file.Length);
@@ -641,7 +651,9 @@ public class ServiceOrderController : ControllerBase
     }
 
     [Authorize(Roles = AppRoles.FinanceOrAdmin)]
-    [RequestSizeLimit(80 * 1024 * 1024)]
+    [ServiceFilter(typeof(AttachmentTransactionFilter))]
+    [RequestSizeLimit(AttachmentBatchLimits.RequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentBatchLimits.RequestBytes)]
     [HttpPost("{id:guid}/measurements/{measurementId:guid}/attachments")]
     public async Task<ActionResult<ServiceMeasurementDto>> UploadMeasurementAttachments(
         Guid id, Guid measurementId, [FromForm] List<IFormFile> files)
@@ -653,9 +665,10 @@ public class ServiceOrderController : ControllerBase
                 return BadRequest(new { message = "Informe ao menos um arquivo." });
 
             ServiceMeasurementDto? measurement = null;
+            AttachmentBatchLimits.Validate(files);
+            foreach (var file in files) ValidateDocumentFile(file);
             foreach (var file in files)
             {
-                ValidateDocumentFile(file);
                 var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 await using var stream = file.OpenReadStream();
                 var key = await _fileStorage.UploadAsync(stream, $"service-orders/{id:N}/measurements/{measurementId:N}/attachments", extension, GetContentType(extension), HttpContext.RequestAborted, file.Length);

@@ -55,6 +55,8 @@ export class ServiceOrderDetailComponent implements OnInit {
   readonly selectedFile = signal<File | null>(null);
   readonly selectedAttachmentFiles = signal<File[]>([]);
   readonly selectedPaymentAttachmentFiles = signal<File[]>([]);
+  readonly pendingPaymentAttachmentId = signal<string | null>(null);
+  readonly pendingMeasurementAttachmentId = signal<string | null>(null);
   readonly selectedMeasurementAttachmentFiles = signal<File[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -200,7 +202,13 @@ export class ServiceOrderDetailComponent implements OnInit {
 
   onAttachmentFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.selectedAttachmentFiles.set(Array.from(input.files ?? []));
+    const files = Array.from(input.files ?? []);
+    this.selectedAttachmentFiles.set([]);
+    if (this.validateDocumentFiles(files) && files.every(file => /\.(pdf|jpe?g|png)$/i.test(file.name))) {
+      this.selectedAttachmentFiles.set(files);
+    } else if (files.length) {
+      this.toast.error('Selecione PDF, JPG, JPEG ou PNG; ate 10 MB por arquivo e 70 MB por envio.');
+    }
   }
 
   uploadAttachments(order: ServiceOrder): void {
@@ -352,6 +360,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   openPaymentDialog(order: ServiceOrder): void {
+    this.pendingPaymentAttachmentId.set(null);
     this.paymentAdvanceRequest.set(null);
     this.selectedPaymentAttachmentFiles.set([]);
     this.paymentForm.reset({
@@ -364,6 +373,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   openAdvancePaymentDialog(advance: ServiceAdvancePaymentRequest): void {
+    this.pendingPaymentAttachmentId.set(null);
     this.paymentAdvanceRequest.set(advance);
     this.selectedPaymentAttachmentFiles.set([]);
     this.paymentForm.reset({
@@ -376,6 +386,8 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   closePaymentDialog(): void {
+    if (this.saving()) return;
+    this.pendingPaymentAttachmentId.set(null);
     this.showPaymentDialog.set(false);
     this.paymentAdvanceRequest.set(null);
     this.selectedPaymentAttachmentFiles.set([]);
@@ -406,57 +418,55 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   submitPayment(order: ServiceOrder): void {
-    if (this.paymentForm.invalid || this.saving()) {
-      this.paymentForm.markAllAsTouched();
+    if (this.saving() || !this.showPaymentDialog()) return;
+    if (this.pendingPaymentAttachmentId()) {
+      this.uploadPendingPaymentAttachments(order.id);
       return;
     }
-
+    if (this.paymentForm.invalid) { this.paymentForm.markAllAsTouched(); return; }
     const value = this.paymentForm.getRawValue();
-    const selectedFiles = this.selectedPaymentAttachmentFiles();
-
     const advance = this.paymentAdvanceRequest();
     const available = advance ? advance.amountPending : order.availableMeasuredToPay;
-
     if (value.amount <= 0 || value.amount > available) {
       this.toast.error('O pagamento deve respeitar o valor disponivel para pagamento.');
       return;
     }
-
     this.saving.set(true);
     this.service.pay(order.id, {
       advancePaymentRequestId: advance?.id ?? null,
-      amount: value.amount,
-      paymentDate: value.paymentDate,
-      paymentMethod: value.paymentMethod,
-      observation: value.observation || null
+      amount: value.amount, paymentDate: value.paymentDate,
+      paymentMethod: value.paymentMethod, observation: value.observation || null
     }).subscribe({
-        next: (updated) => {
-          const payment = updated.lastPaymentId
-            ? updated.payments.find((item) => item.id === updated.lastPaymentId)
-            : null;
-          if (!payment || selectedFiles.length === 0) {
-            this.serviceOrder.set(updated);
-            this.closePaymentDialog();
-            this.saving.set(false);
-            this.toast.success('Pagamento registrado.');
-            return;
-          }
-
-          this.service.uploadPaymentAttachments(order.id, payment.id, selectedFiles)
-            .pipe(finalize(() => this.saving.set(false)))
-            .subscribe({
-              next: (withAttachments) => {
-                this.serviceOrder.set(withAttachments);
-                this.closePaymentDialog();
-                this.toast.success('Pagamento e anexos registrados.');
-              },
-              error: (error) => this.toast.error(getApiErrorMessage(error))
-            });
-        },
-        error: (error) => {
+      next: updated => {
+        this.serviceOrder.set(updated);
+        this.pendingPaymentAttachmentId.set(updated.lastPaymentId ?? null);
+        if (!updated.lastPaymentId || !this.selectedPaymentAttachmentFiles().length) {
           this.saving.set(false);
-          this.toast.error(getApiErrorMessage(error));
+          this.closePaymentDialog();
+          this.toast.success('Pagamento registrado.');
+          return;
         }
+        this.uploadPendingPaymentAttachments(order.id);
+      },
+      error: error => { this.saving.set(false); this.toast.error(getApiErrorMessage(error)); }
+    });
+  }
+
+  private uploadPendingPaymentAttachments(orderId: string): void {
+    const paymentId = this.pendingPaymentAttachmentId();
+    if (!paymentId) return;
+    const files = this.selectedPaymentAttachmentFiles();
+    if (!files.length) { this.saving.set(false); this.closePaymentDialog(); return; }
+    this.saving.set(true);
+    this.service.uploadPaymentAttachments(orderId, paymentId, files)
+      .pipe(finalize(() => this.saving.set(false))).subscribe({
+        next: updated => {
+          this.serviceOrder.set(updated);
+          this.saving.set(false);
+          this.closePaymentDialog();
+          this.toast.success('Pagamento e anexos registrados.');
+        },
+        error: () => this.toast.error('Pagamento registrado. Nao foi possivel enviar os anexos. Tente enviar novamente; o pagamento nao sera repetido.')
       });
   }
 
@@ -791,6 +801,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   openCreateMeasurement(): void {
+    this.pendingMeasurementAttachmentId.set(null);
     this.editingMeasurement.set(null);
     this.selectedMeasurementAttachmentFiles.set([]);
     this.measurementForm.reset({
@@ -804,6 +815,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   openEditMeasurement(measurement: ServiceMeasurement): void {
+    this.pendingMeasurementAttachmentId.set(null);
     this.editingMeasurement.set(measurement);
     this.selectedMeasurementAttachmentFiles.set([]);
     this.measurementForm.reset({
@@ -817,6 +829,8 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   closeMeasurementDialog(): void {
+    if (this.saving()) return;
+    this.pendingMeasurementAttachmentId.set(null);
     this.showMeasurementDialog.set(false);
     this.editingMeasurement.set(null);
     this.selectedMeasurementAttachmentFiles.set([]);
@@ -825,7 +839,12 @@ export class ServiceOrderDetailComponent implements OnInit {
   submitMeasurementForm(): void {
     const order = this.serviceOrder();
 
-    if (!order || this.measurementForm.invalid || this.saving()) {
+    if (!order || this.saving()) return;
+    if (this.pendingMeasurementAttachmentId()) {
+      this.uploadPendingMeasurementAttachments(order.id);
+      return;
+    }
+    if (this.measurementForm.invalid) {
       this.measurementForm.markAllAsTouched();
       return;
     }
@@ -872,20 +891,34 @@ export class ServiceOrderDetailComponent implements OnInit {
             return;
           }
 
-          this.service.uploadMeasurementAttachments(order.id, measurement.id, selectedFiles)
-            .pipe(finalize(() => this.saving.set(false)))
-            .subscribe({
-              next: () => {
-                this.toast.success(editing ? 'Medicao e anexos atualizados.' : 'Medicao e anexos registrados.');
-                this.closeMeasurementDialog();
-                this.load();
-              },
-              error: (error) => this.toast.error(getApiErrorMessage(error))
-            });
+          this.pendingMeasurementAttachmentId.set(measurement.id);
+          this.uploadPendingMeasurementAttachments(order.id);
         },
         error: (error) => {
           this.saving.set(false);
           this.toast.error(getApiErrorMessage(error));
+        }
+      });
+  }
+
+  private uploadPendingMeasurementAttachments(orderId: string): void {
+    const id = this.pendingMeasurementAttachmentId();
+    if (!id) return;
+    const files = this.selectedMeasurementAttachmentFiles();
+    if (!files.length) {
+      this.saving.set(false); this.closeMeasurementDialog(); this.load(); return;
+    }
+    this.saving.set(true);
+    this.service.uploadMeasurementAttachments(orderId, id, files)
+      .pipe(finalize(() => this.saving.set(false))).subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.closeMeasurementDialog(); this.load();
+          this.toast.success('Medicao e anexos registrados.');
+        },
+        error: () => {
+          this.load();
+          this.toast.error('Medicao salva. Nao foi possivel enviar os anexos. Tente enviar novamente; a medicao nao sera repetida.');
         }
       });
   }
@@ -1063,10 +1096,14 @@ export class ServiceOrderDetailComponent implements OnInit {
   }
 
   private validateDocumentFiles(files: File[]): boolean {
+    if (files.reduce((sum, file) => sum + file.size, 0) > 70 * 1024 * 1024) {
+      this.toast.error('Os anexos devem somar no maximo 70 MB por envio.');
+      return false;
+    }
     const allowed = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx'];
     const invalid = files.find((file) => {
       const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-      return !allowed.includes(extension) || file.size > 10 * 1024 * 1024;
+      return !allowed.includes(extension) || file.size === 0 || file.size > 10 * 1024 * 1024;
     });
 
     if (invalid) {

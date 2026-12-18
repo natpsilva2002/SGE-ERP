@@ -81,10 +81,14 @@ public class ReceiptService : IReceiptService
             throw new InvalidOperationException(
                 "Nao informe o mesmo item da ordem de compra mais de uma vez no mesmo recebimento.");
 
+        if (string.IsNullOrWhiteSpace(dto.InvoiceFileName) || string.IsNullOrWhiteSpace(dto.InvoiceFilePath))
+            throw new ArgumentException("Anexe a Nota Fiscal para registrar o recebimento.");
+
         var receipt = new Receipt(
             purchaseOrder.Id,
             dto.ReceivedByUserId,
             dto.Observation);
+        receipt.AttachInvoice(dto.InvoiceNumber, dto.InvoiceFileName, dto.InvoiceFilePath);
 
         foreach (var receivedItem in receivedItems)
         {

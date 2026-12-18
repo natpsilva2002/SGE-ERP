@@ -805,3 +805,5 @@ dd a {
 .po-approval-legacy {
   display: none;
 }
+
+.saved-record-fields { display: contents; }

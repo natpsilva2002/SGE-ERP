@@ -151,6 +151,7 @@ public class ReceiptController : ControllerBase
             throw new ArgumentException("Apenas arquivos PDF, JPG, JPEG ou PNG sao permitidos para nota fiscal.");
 
         if (!string.IsNullOrWhiteSpace(file.ContentType) &&
+            !file.ContentType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) &&
             !AllowedInvoiceContentTypes.Contains(file.ContentType))
             throw new ArgumentException("O tipo do arquivo da nota fiscal e invalido.");
 

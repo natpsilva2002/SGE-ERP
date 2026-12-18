@@ -236,6 +236,9 @@ public class PurchaseOrderController : ControllerBase
             await using (var stream = invoiceFile.OpenReadStream())
                 storedRelativePath = await _fileStorage.UploadAsync(stream, $"receipts/purchase-orders/{id:N}/invoices", extension, invoiceFile.ContentType, HttpContext.RequestAborted, invoiceFile.Length);
 
+            dto.InvoiceNumber = invoiceNumber;
+            dto.InvoiceFileName = Path.GetFileName(invoiceFile.FileName);
+            dto.InvoiceFilePath = storedRelativePath;
             var receipt = await _receiptService.ReceiveAsync(id, dto);
 
             if (receipt == null)
@@ -244,13 +247,7 @@ public class PurchaseOrderController : ControllerBase
                 return NotFound();
             }
 
-            var updated = await _receiptService.AttachInvoiceAsync(
-                receipt.Id,
-                invoiceNumber,
-                Path.GetFileName(invoiceFile.FileName),
-                storedRelativePath);
-
-            return Ok(updated ?? receipt);
+            return Ok(receipt);
         }
         catch (ArgumentException ex)
         {
@@ -295,6 +292,7 @@ public class PurchaseOrderController : ControllerBase
         if (!AllowedInvoiceExtensions.Contains(Path.GetExtension(file.FileName)))
             throw new ArgumentException("A Nota Fiscal deve ser PDF, JPG, JPEG ou PNG.");
         if (!string.IsNullOrWhiteSpace(file.ContentType) &&
+            !file.ContentType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) &&
             !AllowedInvoiceContentTypes.Contains(file.ContentType))
             throw new ArgumentException("O tipo da Nota Fiscal e invalido.");
         if (Path.GetFileName(file.FileName) != file.FileName)
