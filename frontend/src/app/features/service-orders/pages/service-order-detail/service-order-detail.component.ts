@@ -385,6 +385,16 @@ export class ServiceOrderDetailComponent implements OnInit {
     this.showPaymentDialog.set(true);
   }
 
+  openPaymentAttachments(payment: ServiceOrder['payments'][number]): void {
+    if (this.saving() || !this.canManageAttachments()) return;
+    this.paymentAdvanceRequest.set(null);
+    this.pendingPaymentAttachmentId.set(payment.id);
+    this.selectedPaymentAttachmentFiles.set([]);
+    this.paymentForm.reset({ amount: payment.amount, paymentDate: this.asDateInputValue(payment.paymentDate),
+      paymentMethod: payment.paymentMethod, observation: payment.observation ?? '' });
+    this.showPaymentDialog.set(true);
+  }
+
   closePaymentDialog(): void {
     if (this.saving()) return;
     this.pendingPaymentAttachmentId.set(null);
@@ -832,6 +842,12 @@ export class ServiceOrderDetailComponent implements OnInit {
       observation: measurement.observation ?? ''
     });
     this.showMeasurementDialog.set(true);
+  }
+
+  openMeasurementAttachments(measurement: ServiceMeasurement): void {
+    if (this.saving() || !this.canManageMeasurements()) return;
+    this.openEditMeasurement(measurement);
+    this.pendingMeasurementAttachmentId.set(measurement.id);
   }
 
   closeMeasurementDialog(): void {

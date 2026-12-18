@@ -19,12 +19,14 @@ Não alterar schema, migrations ou registros históricos. Não criar documentos 
 ## DOC-03 — Pagamento salvo e upload falho (alta)
 - OC e OS devem reter ID do pagamento salvo; repetir reenvia exclusivamente anexos.
 - Bloquear edição dos dados financeiros nessa fase; permitir cancelar/fechar sem novo pagamento.
+- Oferecer Anexar comprovantes no histórico do pagamento para recuperar o envio mesmo depois de recarregar a página, sem chamar pay novamente.
 - Informar que o pagamento foi registrado e apenas o anexo falhou. Atualizar saldos/histórico.
 - Validar dois cliques sequenciais com falha injetada: um pagamento e duas tentativas de upload.
 
 ## DOC-04 — Medição salva e upload falho (alta)
 - Repetir após falha deve reenviar anexos para a mesma medição, sem criar/atualizar novamente.
 - Recarregar saldos e bloquear edição da medição enquanto retentativa de anexos estiver pendente.
+- Permitir retomar o envio pelo cartão da medição existente; abrir exclusivamente anexos, sem reenviar dados da medição.
 - Validar uma criação para duas tentativas de upload; cancelar não desfaz medição já salva.
 
 ## DOC-05 — Integridade de lotes (alta)
@@ -51,9 +53,10 @@ Não alterar schema, migrations ou registros históricos. Não criar documentos 
 - Reutilizar implementação local de preview existente, sem sobrescrever alterações locais.
 
 ## Entrega e validação
-- [ ] DOC-01 a DOC-08 implementados e verificados.
-- [ ] Checks de armazenamento, cotação, PDFs, frontend e backend.
-- [ ] Builds Linux das imagens; revisão do diff; sem migration.
-- [ ] Commit/push e deploy Railway confirmados, sem testes que criem registros em PRD.
+Os tickets DOC-01 a DOC-08 estão implementados. A entrega exige:
+- Checks de armazenamento, cotação, PDFs, frontend e backend.
+- Builds Linux das imagens e revisão do diff; sem migration.
+- Commit/push e deploy Railway confirmados, sem testes que criem registros em PRD.
+- Registro separado do resultado da execução e das limitações de validação. A conferência visual em navegador/dispositivos reais permanece pendente quando o navegador de automação estiver indisponível.
 
 Falhas reproduzidas antes da correção: relatório output/attachment-audit-a61a01b.json no workspace principal.

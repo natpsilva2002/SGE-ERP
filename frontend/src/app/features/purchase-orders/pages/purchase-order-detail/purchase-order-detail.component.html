@@ -260,6 +260,7 @@
           <strong>{{ money(payment.amount) }}</strong>
           <span>{{ payment.paymentDate | date: 'dd/MM/yyyy HH:mm' }} · {{ paymentMethodLabel(payment.paymentMethod) }}</span>
           <span>Registrado por: {{ payment.paidByUserName || 'Nao informado' }}</span>
+          <button *ngIf="canManagePaymentAttachments()" type="button" class="secondary" [disabled]="saving()" (click)="openPaymentAttachments(payment)">Anexar comprovantes</button>
           <div class="card-actions" *ngFor="let attachment of payment.attachments">
             <span>{{ attachment.originalFileName }}</span>
             <button type="button" class="secondary" (click)="downloadPaymentAttachment(payment, attachment)">Baixar</button>
@@ -367,7 +368,7 @@
       <header>
         <div>
           <span class="eyebrow">Financeiro</span>
-          <h2>Registrar pagamento</h2>
+          <h2>{{ pendingPaymentAttachmentId() ? 'Anexos do pagamento' : 'Registrar pagamento' }}</h2>
         </div>
         <button type="button" class="icon-button" aria-label="Fechar formulario de pagamento" (click)="closePaymentDialog()">
           X
@@ -420,7 +421,7 @@
 
       <div class="modal-actions">
         <button type="button" class="secondary" [disabled]="saving()" (click)="closePaymentDialog()">Cancelar</button>
-        <button type="submit" [disabled]="saving()">{{ pendingPaymentAttachmentId() ? 'Enviar anexos' : 'Registrar pagamento' }}</button>
+        <button type="submit" [disabled]="saving() || (!!pendingPaymentAttachmentId() && selectedPaymentFiles().length === 0)">{{ pendingPaymentAttachmentId() ? 'Enviar anexos' : 'Registrar pagamento' }}</button>
       </div>
     </form>
   </div>

@@ -278,6 +278,15 @@ export class PurchaseOrderDetailComponent implements OnInit {
     this.showPaymentDialog.set(true);
   }
 
+  openPaymentAttachments(payment: Payment): void {
+    const order = this.purchaseOrder();
+    if (!order || this.saving() || !this.canManagePaymentAttachments()) return;
+    this.openPaymentDialog(order);
+    this.pendingPaymentAttachmentId.set(payment.id);
+    this.paymentForm.patchValue({ amount: payment.amount, paymentMethod: payment.paymentMethod,
+      paymentDate: this.todayAsInputValue(new Date(payment.paymentDate)), observation: payment.observation ?? '' });
+  }
+
   closePaymentDialog(): void {
     if (this.saving()) {
       return;
@@ -629,8 +638,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
     return (value ?? '').trim().toLowerCase();
   }
 
-  private todayAsInputValue(): string {
-    const now = new Date();
+  private todayAsInputValue(now = new Date()): string {
     const offset = now.getTimezoneOffset() * 60000;
     return new Date(now.getTime() - offset).toISOString().slice(0, 16);
   }

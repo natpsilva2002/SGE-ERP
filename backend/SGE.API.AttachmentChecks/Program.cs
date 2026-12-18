@@ -203,6 +203,10 @@ var large=new byte[8*1024*1024];
 using(var upload=await Upload(osFlow,Enumerable.Range(0,4).Select(i=>new UploadFile($"valid-{i}.pdf",large)).ToArray()))
  Require(upload.StatusCode==HttpStatusCode.OK && records["os"].Count==4,"Four valid 8 MiB files must upload successfully");
 passed.Add("OS: 4 x 8 MiB accepted within documented batch limit.");
+records["os"]=[];var beforeLimit=SavedCount("os");
+using(var overLimit=await Upload(osFlow,Enumerable.Range(0,8).Select(i=>new UploadFile($"limit-{i}.pdf",new byte[9*1024*1024])).ToArray()))
+ Require(overLimit.StatusCode==HttpStatusCode.BadRequest && SavedCount("os")==beforeLimit && records["os"].Count==0,"72 MiB batch must be rejected before saving metadata");
+passed.Add("OS: batch above 70 MiB rejected before uploading or saving any file.");
 
 // The actual new-receipt multipart route must pass NF to ReceiveAsync, not persist then attach.
 var receiveFlow=new Flow("invoice",$"/api/PurchaseOrder/{orderId}/receive","invoiceFile",[AppRoles.Warehouse,AppRoles.Admin],[AppRoles.Buyer,AppRoles.Warehouse,AppRoles.Finance,AppRoles.Admin],false);

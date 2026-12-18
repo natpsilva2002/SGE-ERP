@@ -40,7 +40,9 @@ jobs:
       - name: Attachment HTTP, transaction and receipt checks
         env:
           SGE_ATTACHMENT_CHECKS_CONNECTION: Host=127.0.0.1;Port=5432;Database=sge_attachment_checks;Username=attachment_checks;Password=isolated_test_only
-        run: dotnet run --project backend/SGE.API.AttachmentChecks/SGE.API.AttachmentChecks.csproj -c Release
+        run: |
+          dotnet run --project backend/SGE.API.AttachmentChecks/SGE.API.AttachmentChecks.csproj -c Release
+          dotnet run --project backend/SGE.API.AttachmentChecks/SGE.API.AttachmentChecks.csproj -c Release --no-build -- --formats-only
       - name: Existing storage, quotation and PDF checks
         run: |
           dotnet run --project backend/SGE.API.StorageChecks/SGE.API.StorageChecks.csproj -c Release

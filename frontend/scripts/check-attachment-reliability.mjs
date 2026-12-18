@@ -55,6 +55,11 @@ let measured=0;let measurementUploads=0;
 const measure=make(ServiceOrderDetailComponent,ServiceOrderService,{getById:()=>of(base),createMeasurement:()=>{measured++;return of({id:'m'+measured});},uploadMeasurementAttachments:()=>{measurementUploads++;return measurementUploads===1?failure():of({});}});
 measure.serviceOrder.set(base);measure.openCreateMeasurement();measure.measurementForm.patchValue({description:'Medição auditada',quantityMeasured:1,amount:10});measure.selectedMeasurementAttachmentFiles.set([file]);measure.submitMeasurementForm();assert.equal(measure.showMeasurementDialog(),true);assert.equal(measure.pendingMeasurementAttachmentId(),'m1');measure.submitMeasurementForm();assert.equal(measured,1);assert.equal(measurementUploads,2);assert.equal(measure.showMeasurementDialog(),false);
 success.push('OS: repetir upload nao cria outra medicao.');
+// Existing records can recover attachment uploads after a page reload.
+po.purchaseOrder.set(poOrder);po.openPaymentAttachments({id:'historic-po-payment',amount:10,paymentDate:'2026-01-01T12:00:00Z',paymentMethod:0});po.selectedPaymentFiles.set([file]);po.submitPayment(poOrder);assert.equal(poPay,1);assert.equal(poUploads,3);
+so.openPaymentAttachments({id:'historic-so-payment',amount:10,paymentDate:'2026-01-01T12:00:00Z',paymentMethod:0});so.selectedPaymentAttachmentFiles.set([file]);so.submitPayment(base);assert.equal(soPay,1);assert.equal(soUploads,3);
+measure.openMeasurementAttachments({id:'historic-measurement',measurementDate:'2026-01-01',description:'Medicao existente',quantityMeasured:1,amount:10});measure.selectedMeasurementAttachmentFiles.set([file]);measure.submitMeasurementForm();assert.equal(measured,1);assert.equal(measurementUploads,3);
+success.push('Historico: anexar a pagamentos OC/OS e medicao existentes nao cria nem edita o registro de origem.');
 let quoteUploads=[];
 const quote=make(QuotationDetailComponent,QuotationService,{uploadQuotationAttachments:(...args)=>{quoteUploads.push(args);return of(quote.quotation());}});
 quote.quotation.set({id:'q',status:QuotationStatus.WaitingApproval,attachments:[{id:'current',supplierId:'s1',isCurrent:true}],supplierOffers:[]});
@@ -93,6 +98,16 @@ const denied=preview('private.pdf',failure);denied.ngAfterViewInit();assert.equa
 success.push('Modal: formatos, zoom de imagem, limpeza do blob, fallback Office e erro de acesso.');
 const invalidInput={files:[{name:'bad.exe',size:10}],value:'bad.exe'};so.selectedPaymentAttachmentFiles.set([file]);so.onPaymentAttachmentFilesSelected({target:invalidInput});assert.equal(so.selectedPaymentAttachmentFiles().length,0);
 success.push('Selecao invalida nao envia silenciosamente um arquivo selecionado antes.');
+// Open the real Material dialog in DOM, including its download and close buttons.
+const dialogApp=await createApplication({providers:[provideZonelessChangeDetection()]});
+const dialogs=dialogApp.injector.get(MatDialog);
+const dialogRef=dialogs.open(AttachmentPreviewDialogComponent,{enterAnimationDuration:0,exitAnimationDuration:0,data:{fileName:'documento.docx',load:()=>of(new Blob(['synthetic document']))}});
+dialogApp.tick();
+const renderedDialog=document.querySelector('[role="dialog"]');assert.ok(renderedDialog);assert.match(renderedDialog.textContent,/documento.docx/);assert.match(renderedDialog.textContent,/apenas para download/);
+let downloadedName;const anchorPrototype=window.HTMLAnchorElement.prototype;const originalClick=anchorPrototype.click;anchorPrototype.click=function(){downloadedName=this.download;};
+const downloadButton=[...renderedDialog.querySelectorAll('button')].find(b=>b.textContent.includes('Baixar arquivo'));assert.ok(downloadButton && !downloadButton.disabled);downloadButton.click();assert.equal(downloadedName,'documento.docx');anchorPrototype.click=originalClick;
+const closed=new Promise(resolve=>dialogRef.afterClosed().subscribe(resolve));[...renderedDialog.querySelectorAll('button')].find(b=>b.textContent==='Fechar').click();await closed;dialogApp.tick();assert.equal(document.querySelector('[role="dialog"]'),null);dialogApp.destroy();
+success.push('Modal Material real: abre no DOM, oferece download e fecha pelo botao.');
 console.log(JSON.stringify({passed:success.map(x=>typeof x==='string'?x:x.id)},null,2));
 `},bundle:true,platform:'node',format:'esm',packages:'external',write:false,tsconfig:join(root,'tsconfig.json'),plugins:[{name:'audit-templates',setup(builder){builder.onLoad({filter:/\.component\.ts$/},async({path})=>{if(basename(path)==='workflow-actions.component.ts')return{contents:"import {Component,Input,Output,EventEmitter} from '@angular/core';@Component({selector:'app-workflow-actions',standalone:true,template:''})export class WorkflowActionsComponent{@Input()type;@Input()recordId;@Input()hidden;@Input()canRemove;@Input()canReturn;@Output()visibilityChanged=new EventEmitter();}",loader:'ts'};let contents=await readFile(path,'utf8');for(const match of [...contents.matchAll(/templateUrl:\s*'([^']+)'/g)])contents=contents.replace(match[0],'template:'+JSON.stringify(await readFile(resolve(dirname(path),match[1]),'utf8')));contents=contents.replace(/styleUrl:\s*'[^']+'/g,'styles:[]');return{contents,loader:'ts'};});}}]});
 const target=join(temp,'audit.mjs');await writeFile(target,result.outputFiles[0].contents);await import(pathToFileURL(target).href);dom.window.close();

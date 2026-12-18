@@ -457,6 +457,8 @@
               <strong>{{ measurement.rejectionReason || '-' }}</strong>
             </div>
 
+            <button *ngIf="canManageMeasurements()" type="button" class="secondary" [disabled]="saving()" (click)="openMeasurementAttachments(measurement)">Anexar documentos</button>
+
             <div class="measurement-attachments" *ngIf="measurement.attachments?.length">
               <span>Anexos da medicao</span>
               <div *ngFor="let attachment of measurement.attachments" class="attachment-row">
@@ -510,6 +512,7 @@
               <span>Observacao</span>
               <strong>{{ payment.observation }}</strong>
             </div>
+            <button *ngIf="canManageAttachments()" type="button" class="secondary" [disabled]="saving()" (click)="openPaymentAttachments(payment)">Anexar comprovantes</button>
             <div class="measurement-attachments" *ngIf="payment.attachments?.length">
               <span>Anexos do pagamento (10 MB por arquivo; 70 MB por envio)</span>
               <div *ngFor="let attachment of payment.attachments" class="attachment-row">
@@ -755,6 +758,7 @@
           <span>Observacao</span>
           <strong>{{ payment.observation }}</strong>
         </div>
+        <button *ngIf="canManageAttachments()" type="button" class="secondary" [disabled]="saving()" (click)="openPaymentAttachments(payment)">Anexar comprovantes</button>
         <div class="measurement-attachments" *ngIf="payment.attachments?.length">
           <span>Anexos do pagamento (10 MB por arquivo; 70 MB por envio)</span>
           <div *ngFor="let attachment of payment.attachments" class="attachment-row">
@@ -947,6 +951,8 @@
           <strong>{{ measurement.rejectionReason || '-' }}</strong>
         </div>
 
+        <button *ngIf="canManageMeasurements()" type="button" class="secondary" [disabled]="saving()" (click)="openMeasurementAttachments(measurement)">Anexar documentos</button>
+
         <div class="measurement-attachments" *ngIf="measurement.attachments?.length">
           <span>Anexos da medicao</span>
           <div *ngFor="let attachment of measurement.attachments" class="attachment-row">
@@ -984,7 +990,7 @@
   <div class="payment-modal-backdrop" *ngIf="showMeasurementDialog()" (click)="closeMeasurementDialog()">
     <form class="measurement-modal" [formGroup]="measurementForm" (ngSubmit)="submitMeasurementForm()" (click)="$event.stopPropagation()">
       <header>
-        <h2>{{ editingMeasurement() ? 'Editar medicao' : 'Nova medicao' }}</h2>
+        <h2>{{ pendingMeasurementAttachmentId() ? 'Anexos da medicao' : editingMeasurement() ? 'Editar medicao' : 'Nova medicao' }}</h2>
         <button type="button" class="secondary" (click)="closeMeasurementDialog()">Fechar</button>
       </header>
 
@@ -1032,7 +1038,7 @@
         </div>
       </div>
 
-      <button type="submit" [disabled]="measurementForm.invalid || saving()">
+      <button type="submit" [disabled]="saving() || (!pendingMeasurementAttachmentId() && measurementForm.invalid) || (!!pendingMeasurementAttachmentId() && selectedMeasurementAttachmentFiles().length === 0)">
         {{ saving() ? 'Salvando...' : pendingMeasurementAttachmentId() ? 'Enviar anexos' : 'Salvar medicao' }}
       </button>
     </form>
@@ -1041,7 +1047,7 @@
   <div class="payment-modal-backdrop" *ngIf="showPaymentDialog()" (click)="closePaymentDialog()">
     <form class="measurement-modal" [formGroup]="paymentForm" (ngSubmit)="submitPayment(order)" (click)="$event.stopPropagation()">
       <header>
-        <h2>Registrar pagamento</h2>
+        <h2>{{ pendingPaymentAttachmentId() ? 'Anexos do pagamento' : 'Registrar pagamento' }}</h2>
         <button type="button" class="secondary" (click)="closePaymentDialog()">Fechar</button>
       </header>
 
@@ -1088,7 +1094,7 @@
         </div>
       </div>
 
-      <button type="submit" [disabled]="paymentForm.invalid || saving()">
+      <button type="submit" [disabled]="saving() || (!pendingPaymentAttachmentId() && paymentForm.invalid) || (!!pendingPaymentAttachmentId() && selectedPaymentAttachmentFiles().length === 0)">
         {{ saving() ? 'Salvando...' : pendingPaymentAttachmentId() ? 'Enviar anexos' : 'Registrar pagamento' }}
       </button>
     </form>
