@@ -14,7 +14,13 @@ server {
         try_files $uri =404;
     }
 
-    location ~* \.(js|mjs|css|map)$ {
+    # PDF.js workers/renderers are ES modules and require a JavaScript MIME.
+    location ~* \.mjs$ {
+        types { application/javascript mjs; }
+        try_files $uri =404;
+    }
+
+    location ~* \.(js|css|map)$ {
         try_files $uri =404;
     }
 

@@ -63,3 +63,21 @@ jobs:
         run: |
           docker build -f backend/Dockerfile -t sge-api:attachment-check .
           docker build -f frontend/Dockerfile -t sge-web:attachment-check .
+      - name: Uploads and PDFs inside the production Linux runtime
+        run: |
+          docker run --rm --network none -v "$PWD/backend/SGE.API.StorageChecks/bin/Release/net10.0:/checks:ro" --entrypoint dotnet sge-api:attachment-check /checks/SGE.API.StorageChecks.dll
+          docker run --rm --network none -v "$PWD/backend/SGE.API.PdfChecks/bin/Release/net10.0:/checks:ro" --entrypoint dotnet sge-api:attachment-check /checks/SGE.API.PdfChecks.dll --probe
+      - name: Preview module assets served by production nginx
+        run: |
+          docker run -d --rm --name sge-web-attachment-check -e PORT=8080 -e API_URL=http://127.0.0.1:8081/api -p 8088:8080 sge-web:attachment-check
+          trap 'docker rm -f sge-web-attachment-check >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8088/runtime-config.js >/dev/null; then break; fi
+            sleep 1
+          done
+          for module in pdf.worker.min.mjs pdf.renderer.min.mjs; do
+            mime=$(curl -fsS -o /dev/null -w '%{content_type}' "http://127.0.0.1:8088/pdfjs/$module")
+            echo "$module: $mime"
+            test "$mime" = application/javascript
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/missing.mjs)" = 404
