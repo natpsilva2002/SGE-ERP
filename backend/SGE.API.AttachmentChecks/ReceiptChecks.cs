@@ -1,34 +1,11 @@
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using SGE.Persistence.Contexts;
-using SGE.Application.DTOs.PurchaseOrder;
-using SGE.Application.Interfaces.Repositories.Administration;
-using SGE.Domain.Entities.Administration;
-using SGE.Domain.Enums;
-using System.Net;
-using System.Reflection;
-using System.Security.Claims;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using SGE.API.Controllers.Purchasing;
-using SGE.API.Services;
-using SGE.API.Services.FileStorage;
-using SGE.Application.DTOs.Payment;
-using SGE.Application.DTOs.Quotation;
 using SGE.Application.DTOs.Receipt;
-using SGE.Application.DTOs.ServiceOrder;
+using SGE.Application.Interfaces.Repositories.Administration;
 using SGE.Application.Interfaces.Repositories.Purchasing;
-using SGE.Application.Interfaces.Services.Authentication;
-using SGE.Application.Interfaces.Services.Purchasing;
-using SGE.Application.Security;
 using SGE.Application.Services.Purchasing;
+using SGE.Domain.Entities.Administration;
 using SGE.Domain.Entities.Purchasing;
-using var client=new HttpClient{BaseAddress=new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single())};
+using SGE.Domain.Enums;
 
 internal static class ReceiptChecks
 {
